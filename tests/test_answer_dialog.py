@@ -458,7 +458,7 @@ async def test_the_readback_names_the_key_and_warns_about_the_focus(tool, monkey
     await server._perform_staged_dialogs()
 
     assert "Return" in speech.said[0] and "hammer" in speech.said[0]
-    assert "forward" in speech.said[0].lower(), \
+    assert "앞으로 나올" in speech.said[0], \
         "the user must be warned that this steals focus"
 
 
@@ -710,7 +710,7 @@ async def test_a_raised_exception_still_leaves_an_audit_row(wired, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("console, where", [(False, "terminal"), (True, "console")])
+@pytest.mark.parametrize("console, where", [(False, "터미널"), (True, "콘솔")])
 async def test_an_unreachable_host_is_reported_honestly(wired, monkeypatch, console, where):
     """The Orcha.app case: no Terminal tab owns that tty (on Windows: the
     session has no console of its own). EDITH says so rather than claiming
@@ -733,7 +733,7 @@ async def test_an_unreachable_host_is_reported_honestly(wired, monkeypatch, cons
 
     last = speech.said[-1].lower()
     assert where in last and "hammer" in last
-    assert "pressed" not in last, "it must not claim a keystroke it did not send"
+    assert "눌렀어요" not in last, "it must not claim a keystroke it did not send"
 
 
 # --- the registries ---------------------------------------------------------

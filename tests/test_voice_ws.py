@@ -80,8 +80,8 @@ def test_greeting_is_spoken_through_the_scheduler(client):
     with c.websocket_connect("/ws/voice") as ws:
         seen = _drain_until(ws, lambda m: m["type"] == "audio")
         audio = seen[-1]
-        assert audio["idx"] == 0 and audio["text"].startswith("Good ")
-        assert audio["text"].endswith("sir.")
+        assert audio["idx"] == 0 and "좋은 " in audio["text"]
+        assert audio["text"].endswith("요.")
 
 
 def test_transcript_streams_chunks_and_acks_return_to_idle(client):
@@ -173,7 +173,7 @@ def test_brain_not_ready_says_so_instead_of_hanging(client):
         ws.receive_json(); ws.receive_json()
         ws.send_json({"type": "transcript", "text": "hello", "isFinal": True})
         seen = _drain_until(ws, lambda m: m["type"] == "audio")
-        assert "still starting" in seen[-1]["text"]
+        assert "아직 시작되는 중" in seen[-1]["text"]
         assert server.brain_instance.turns == []
 
 
@@ -199,7 +199,7 @@ def test_a_raising_turn_still_ends_the_utterance_and_speaks_a_recovery_line(clie
         ws.receive_json(); ws.receive_json()
         ws.send_json({"type": "transcript", "text": "hello", "isFinal": True})
         seen = _drain_until(ws, lambda m: m["type"] == "audio")
-        assert "lost my train of thought" in seen[-1]["text"]
+        assert "생각이 끊겼어요" in seen[-1]["text"]
         # the failed turn's utterance was closed, not left open: a new turn plays normally
         server.brain_instance = FakeBrain()
         ws.send_json({"type": "played", "utt": seen[-1]["utt"], "idx": seen[-1]["idx"]})

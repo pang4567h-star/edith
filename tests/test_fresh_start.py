@@ -44,4 +44,4 @@ def test_punctuation_and_case_do_not_matter():
 
 
 def test_the_line_he_hears_says_it_is_gone():
-    assert "Cleared" in server.FRESH_START_LINE
+    assert "초기화" in server.FRESH_START_LINE

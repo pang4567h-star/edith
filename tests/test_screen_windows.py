@@ -95,7 +95,7 @@ def _one_display(monkeypatch, rect=(0, 0, 1920, 1080)):
 
 def test_a_display_that_is_not_there_is_said_not_guessed(monkeypatch):
     _one_display(monkeypatch)
-    with pytest.raises(screen.ScreenError, match="only see 1 display,"):
+    with pytest.raises(screen.ScreenError, match="디스플레이는 1개만"):
         sw.capture_screen(display=2)
 
 
@@ -115,14 +115,14 @@ def test_display_one_is_the_default(monkeypatch):
 def test_a_black_frame_is_refused_rather_than_described(monkeypatch):
     _one_display(monkeypatch)
     monkeypatch.setattr(sw, "_grab", lambda rect, w, h: _bgra(w, h, (0, 0, 0, 255)))
-    with pytest.raises(screen.ScreenError, match="blank"):
+    with pytest.raises(screen.ScreenError, match="비어 있어요"):
         sw.capture_screen()
 
 
 def test_one_flat_colour_is_blank_too(monkeypatch):
     _one_display(monkeypatch)
     monkeypatch.setattr(sw, "_grab", lambda rect, w, h: _bgra(w, h, (24, 62, 44, 255)))
-    with pytest.raises(screen.ScreenError, match="blank"):
+    with pytest.raises(screen.ScreenError, match="비어 있어요"):
         sw.capture_screen()
 
 
@@ -143,7 +143,7 @@ def test_an_exe_with_no_description_is_called_by_its_file_name(tmp_path):
 def test_a_real_exe_is_called_by_the_name_it_gives_itself():
     import os
     notepad = os.path.join(os.environ["SystemRoot"], "System32", "notepad.exe")
-    assert sw.app_name(notepad) == "Notepad"
+    assert sw.app_name(notepad) in ("Notepad", "메모장")  # localised on a Korean Windows
 
 
 # --- screen.py hands Windows to screen_windows ------------------------------

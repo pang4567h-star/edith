@@ -430,7 +430,7 @@ def test_the_refusal_says_what_the_user_can_do_about_it(call, tool):
     _call("read_file", project="chitauri", path="README.md")
     brain.new_turn()
     said = _call(tool, **ARGS_FOR[tool])["text"]
-    assert "sir" in said, said
+    assert "sir" not in said, said
     assert len(said) > 60, said
 
 

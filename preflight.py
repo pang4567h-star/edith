@@ -716,30 +716,30 @@ def _phrase_for(check: Check) -> str:
     name, msg = check.name, check.message
     if name == "claude_cli":
         if "not on PATH" in msg:
-            return "Claude Code isn't installed"
+            return "Claude Code 미설치"
         if "older than" in msg:
-            return "Claude Code needs updating"
-        return "Claude Code's version couldn't be checked"
+            return "Claude Code 업데이트 필요"
+        return "Claude Code 버전 확인 실패"
     if name == "claude_login":
         if "not logged in" in msg:
-            return "Claude Code isn't logged in"
-        return "Claude Code's login couldn't be checked"
+            return "Claude Code 로그인 안 됨"
+        return "Claude Code 로그인 확인 실패"
     if name == "accessibility":
         if "not granted Accessibility" in msg:
-            return "I don't have Accessibility permission"
-        return "Accessibility couldn't be checked"
+            return "손쉬운 사용 권한 없음"
+        return "손쉬운 사용 권한 확인 실패"
     if name == "screen_recording":
         if "not been granted" in msg:
-            return "I don't have Screen Recording permission"
-        return "Screen Recording couldn't be checked"
+            return "화면 기록 권한 없음"
+        return "화면 기록 권한 확인 실패"
     if name == "fish_api_key":
-        return "I have no Fish Audio key"
+        return "Fish Audio 키 없음"
     if name == "utf8_mode":
-        return "I wasn't started in UTF-8 mode"
+        return "UTF-8 모드 아님"
     if name == "anthropic_key_leftover":
-        return "there's a leftover Anthropic API key in the environment"
+        return "환경에 남은 Anthropic API 키"
     if name == "cross_session_inbound":
-        return "cross-session steering isn't enabled"
+        return "세션 간 조종 꺼짐"
     return check.message
 
 
@@ -757,11 +757,11 @@ def spoken_summary(checks: list["Check"]) -> str:
     phrases = [_phrase_for(c) for c in issues]
 
     if len(phrases) == 1:
-        return f"One thing needs attention, sir: {phrases[0]}."
+        return f"확인할 게 하나 있어요: {phrases[0]}."
     if len(phrases) == 2:
-        return f"Two things need attention, sir: {phrases[0]}, and {phrases[1]}."
+        return f"확인할 게 두 가지 있어요: {phrases[0]}, {phrases[1]}."
     return (
-        f"{len(phrases)} things need attention, sir: "
+        f"확인할 게 {len(phrases)}가지 있어요: "
         + ", ".join(phrases[:-1])
-        + f", and {phrases[-1]}."
+        + f", {phrases[-1]}."
     )

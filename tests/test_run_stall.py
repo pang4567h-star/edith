@@ -248,7 +248,7 @@ async def test_a_stalled_run_is_announced_honestly_not_batched(wired,
 
     assert server._pending_run_completions == [], "never 'the work is done'"
     assert speech.said, "the user must be told"
-    assert "stopped to ask a question" in speech.said[0][0]
+    assert "질문을 하느라 멈춰서" in speech.said[0][0]
 
 
 @pytest.mark.asyncio

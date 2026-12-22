@@ -271,6 +271,7 @@ SAMPLES = {
     "_CHECKBOX": "- [x] done",
     "_CONSOLE_RE": "console:0x8b05bc",
     "SKILL_NAME_RE": "parse_dates",
+    "_SHUTDOWN_RE": "edithshutdown",
 }
 
 ALPHABET = ("abcdefghijklmnopqrstuvwxyz0123456789"

@@ -223,13 +223,13 @@ def _grab(rect: tuple[int, int, int, int], width: int, height: int) -> bytes:
     left, top, right, bottom = rect
     screen_dc = _user32.GetDC(None)
     if not screen_dc:
-        raise ScreenError("I couldn't get a picture of your screen, sir")
+        raise ScreenError("화면을 캡처하지 못했어요")
     mem_dc = bitmap = old = None
     try:
         mem_dc = _gdi32.CreateCompatibleDC(screen_dc)
         bitmap = _gdi32.CreateCompatibleBitmap(screen_dc, width, height)
         if not mem_dc or not bitmap:
-            raise ScreenError("I couldn't get a picture of your screen, sir")
+            raise ScreenError("화면을 캡처하지 못했어요")
         old = _gdi32.SelectObject(mem_dc, bitmap)
         # HALFTONE averages the pixels it drops, so shrunk text stays text;
         # the default mode just deletes rows and columns.
@@ -239,7 +239,7 @@ def _grab(rect: tuple[int, int, int, int], width: int, height: int) -> bytes:
                                  left, top, right - left, bottom - top,
                                  _SRCCOPY | _CAPTUREBLT):
             log.warning(f"StretchBlt failed: winerror {ctypes.get_last_error()}")
-            raise ScreenError("I couldn't get a picture of your screen, sir")
+            raise ScreenError("화면을 캡처하지 못했어요")
         header = _BITMAPINFOHEADER()
         header.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
         header.biWidth = width
@@ -252,7 +252,7 @@ def _grab(rect: tuple[int, int, int, int], width: int, height: int) -> bytes:
         old = None
         if _gdi32.GetDIBits(mem_dc, bitmap, 0, height, pixels,
                             ctypes.byref(header), _DIB_RGB_COLORS) != height:
-            raise ScreenError("I couldn't get a picture of your screen, sir")
+            raise ScreenError("화면을 캡처하지 못했어요")
         return pixels.raw
     finally:
         if old:
@@ -269,24 +269,23 @@ def capture_screen(display: int | None = None) -> Shot:
     with _dpi_aware():
         displays = _displays()
         if not displays:
-            raise ScreenError("I couldn't find a display to look at, sir")
+            raise ScreenError("볼 수 있는 디스플레이를 찾지 못했어요")
         index = (display or 1) - 1
         if not 0 <= index < len(displays):
             count = len(displays)
-            raise ScreenError(f"I can only see {count} display"
-                              f"{'' if count == 1 else 's'}, sir")
+            raise ScreenError(f"디스플레이는 {count}개만 보여요")
         rect = displays[index]
         width, height = fit(rect[2] - rect[0], rect[3] - rect[1])
         bgra = _grab(rect, width, height)
 
     if _is_blank(sample_pixels(width, height, bgra)):
         raise ScreenError(
-            "your screen came back blank, sir — which usually means it's "
-            "locked, or a security prompt is up, rather than that there's "
-            "nothing there")
+            "화면이 비어 있어요. 보통은 아무것도 없어서가 아니라 "
+            "화면이 잠겼거나 보안 확인 창이 떠 있어서 "
+            "그래요")
     png = encode_png(width, height, bgra)
     if len(png) > MAX_SHOT_BYTES:
-        raise ScreenError("that picture came out far too large to send, sir")
+        raise ScreenError("캡처한 이미지가 너무 커서 보낼 수 없어요")
     return Shot(png=png, width=width, height=height)
 
 

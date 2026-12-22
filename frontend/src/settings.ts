@@ -121,7 +121,7 @@ function buildPanelHTML(): string {
           <div class="settings-field">
             <label>Honorific</label>
             <select id="input-honorific">
-              <option value="sir">Sir</option>
+              <option value="sir">없음 (호칭 안 씀)</option>
               <option value="ma'am">Ma'am</option>
               <option value="none">None</option>
             </select>

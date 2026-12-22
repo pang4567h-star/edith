@@ -73,7 +73,7 @@ async def test_a_needs_you_with_no_voice_client_posts_a_notification(wired, monk
     assert len(fake.calls) == 1, "nobody heard it spoken, so notify"
     _title, message, subtitle = fake.calls[0]
     assert "chitauri" in message or "chitauri" in subtitle, "it names the session"
-    assert "permission" in message, "and says why it is waiting"
+    assert "권한" in message, "and says why it is waiting"
 
 
 @pytest.mark.asyncio

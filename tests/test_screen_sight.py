@@ -193,7 +193,7 @@ async def test_screencapture_failing_is_said_not_swallowed(runner):
     runner.write_capture = False
     with pytest.raises(real_screen.ScreenError) as caught:
         await asyncio.wait_for(real_screen.capture_screen(), 5)
-    assert "screen" in str(caught.value).lower()
+    assert "화면" in str(caught.value).lower()
 
 
 @pytest.mark.asyncio
@@ -201,7 +201,7 @@ async def test_a_picture_too_big_for_the_tool_channel_is_refused(runner, monkeyp
     monkeypatch.setattr(real_screen, "MAX_SHOT_BYTES", 100)
     with pytest.raises(real_screen.ScreenError) as caught:
         await asyncio.wait_for(real_screen.capture_screen(), 5)
-    assert "large" in str(caught.value)
+    assert "너무 커서" in str(caught.value)
 
 
 @pytest.mark.asyncio
@@ -244,7 +244,7 @@ async def test_nothing_is_captured_at_all_without_screen_recording(runner,
     monkeypatch.setattr(real_screen, "screen_recording_granted", lambda: False)
     with pytest.raises(real_screen.ScreenError) as caught:
         await asyncio.wait_for(real_screen.capture_screen(), 5)
-    assert "Screen Recording" in str(caught.value)
+    assert "화면 기록" in str(caught.value)
     assert runner.calls == [], "it ran screencapture anyway"
 
 
@@ -268,8 +268,8 @@ async def test_a_blank_frame_is_refused_rather_than_described(runner):
     with pytest.raises(real_screen.ScreenError) as caught:
         await asyncio.wait_for(real_screen.capture_screen(), 5)
     said = str(caught.value)
-    assert "Screen Recording" in said
-    assert "blank" in said or "empty" in said
+    assert "화면 기록" in said
+    assert "비어 있어요" in said
 
 
 @pytest.mark.asyncio
@@ -446,7 +446,7 @@ async def test_no_accessibility_is_said_plainly_not_reported_as_an_empty_desk(
     monkeypatch.setattr(real_screen, "_run", _run)
     with pytest.raises(real_screen.ScreenError) as caught:
         await asyncio.wait_for(real_screen.list_windows(), 5)
-    assert "Accessibility" in str(caught.value)
+    assert "손쉬운 사용" in str(caught.value)
 
 
 @pytest.mark.asyncio

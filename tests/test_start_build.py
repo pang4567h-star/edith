@@ -263,7 +263,7 @@ def test_a_plain_start_command_is_allowed(command, tmp_path):
 ])
 def test_nothing_chained_piped_or_substituted_can_be_spelled(command, tmp_path):
     problem = builds.command_problem(command, str(tmp_path))
-    assert problem and "single plain command" in problem
+    assert problem and "단순한 명령 하나만" in problem
 
 
 @pytest.mark.parametrize("command", [
@@ -275,7 +275,7 @@ def test_nothing_chained_piped_or_substituted_can_be_spelled(command, tmp_path):
 ])
 def test_only_things_that_start_a_project_are_allowed(command, tmp_path):
     problem = builds.command_problem(command, str(tmp_path))
-    assert problem and "documents" in problem
+    assert problem and "프로젝트 문서에 적힌" in problem
 
 
 def test_a_path_inside_the_project_that_exists_is_allowed(tmp_path):
@@ -290,12 +290,12 @@ def test_a_path_that_escapes_the_project_is_refused(tmp_path):
     project.mkdir()
     (tmp_path / "outside.sh").write_text("#!/bin/sh\n")
     problem = builds.command_problem("../outside.sh", str(project))
-    assert problem and "run nothing" in problem
+    assert problem and "아무것도 실행하지 않았어요" in problem
 
 
 def test_a_command_too_long_to_read_back_is_refused(tmp_path):
     problem = builds.command_problem("npm run " + "x" * 200, str(tmp_path))
-    assert problem and "too long" in problem
+    assert problem and "너무 길어서" in problem
 
 
 def test_a_readme_start_command_counts_as_documented(tmp_path):
@@ -607,7 +607,7 @@ async def test_build_status_reports_real_progress_off_the_plan(ready, project):
 
     out = server.tool_build_status({"project": "chitauri"})
 
-    assert out == "One of three tasks done — it's on the web page now, sir."
+    assert out == "One of three tasks done — it's on the web page now."
 
 
 @pytest.mark.asyncio
@@ -804,7 +804,7 @@ async def test_an_undocumented_command_is_flagged_out_loud_not_refused(
                                    "command": "npm run whatever"})
     await server._perform_staged_steers()
 
-    assert "isn't a command the project documents" in speech.said[0]
+    assert "프로젝트 문서에 없는 명령" in speech.said[0]
     assert len(terminal) == 1, "the user is told, and gets the window to stop it"
 
 
@@ -828,7 +828,7 @@ async def test_a_chained_command_is_refused_and_never_staged(speaking, terminal)
 
     assert server._staged_steers == []
     assert terminal == []
-    assert "single plain command" in out
+    assert "단순한 명령 하나만" in out
     assert store.list_steers(limit=5)[0]["outcome"] == "refused"
 
 

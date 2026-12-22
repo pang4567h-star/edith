@@ -478,7 +478,7 @@ async def test_every_failure_has_a_sentence(wired, problem, expected):
     fake.answer = gh_lookup.Lookup(problem=problem, query="arcreactor")
     answer = await server.tool_github_repo({"name": "arcreactor"})
     assert expected in answer.lower(), answer
-    assert "sir" in answer
+    assert "sir" not in answer
 
 
 @pytest.mark.asyncio

@@ -120,7 +120,7 @@ FISH_API_URL = "https://api.fish.audio/v1/tts"
 # API. Told to the page in the "config" frame; the page records and sends audio.
 STT_LOCAL = os.getenv("EDITH_STT", "local").strip().lower() != "browser"
 WINDOWS_TTS_FALLBACK = os.getenv("EDITH_WINDOWS_TTS", "true").lower() not in ("0", "false", "no")
-USER_NAME = os.getenv("USER_NAME", "sir")
+USER_NAME = os.getenv("USER_NAME", "")
 _SKIP_PERMISSIONS = os.getenv("EDITH_SKIP_PERMISSIONS", "true").lower() not in ("0", "false", "no")
 
 DESKTOP_PATH = Path.home() / "Desktop"
@@ -770,14 +770,14 @@ def _is_fresh_start(text: str) -> bool:
 _SHUTDOWN_RE = re.compile(
     r"^(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|edith|edis|eddies)(야|아)?"
     r"(셧다운|셧따운|셔다운|shutdown|종료|꺼)"
-    r"(해|해줘|해줄래|해주세요|해라|하자|시켜|시켜줘|져|줘|라|주세요|줄래)?$"
+    r"(해|해줘|해줄래|해주세요|해라|하자|시켜|시켜줘|져|줘|라|주세요|줄래)?"
 )
 SHUTDOWN_LINE = "시스템을 종료합니다. 다음에 또 불러 주세요."
 
 
 def _is_shutdown_command(text: str) -> bool:
     compact = re.sub(r"[\s.,!?~·'\"-]", "", text or "").lower()
-    return bool(_SHUTDOWN_RE.match(compact))
+    return bool(_SHUTDOWN_RE.fullmatch(compact))
 
 
 FRESH_START_PHRASES_KO = ("대화초기화", "대화를초기화", "새대화시작", "새대화를시작")
@@ -1376,11 +1376,11 @@ async def _announce_needs_you(event: dict) -> None:
     if needs:
         reason = _phrase_needs(needs)
         if s.get("needs_a_human_hand"):
-            line = f"{name} is {reason}, sir — that one needs your own keystroke."
+            line = f"{name} 세션이 {_needs_ko(needs)} 기다리고 있어요. 이건 직접 눌러 주셔야 해요."
         else:
-            line = f"{name} is {reason}, sir."
+            line = f"{name} 세션이 {_needs_ko(needs)} 기다리고 있어요."
     else:
-        line = f"{name} has stopped and wants you, sir."
+        line = f"{name} 세션이 멈추고 확인을 기다리고 있어요."
     try:
         await speech.say(line, Priority.URGENT)
     except Exception as e:
@@ -1430,11 +1430,29 @@ def _cap_listing(items: list[str]) -> str:
     return _list_join(items[:3]) + f", and {_say_number(remaining)} {other_word}"
 
 
+def _cap_listing_ko(items: list[str]) -> str:
+    """_cap_listing, spoken in Korean: at most three names, then how many more."""
+    if len(items) <= 3:
+        return ", ".join(items)
+    return ", ".join(items[:3]) + f" 외 {len(items) - 3}개"
+
+
+_NEEDS_PHRASES_KO = {
+    "permission prompt": "권한 확인을",
+    "dialog open": "대화 상자 응답을",
+    "input needed": "입력을",
+}
+
+
+def _needs_ko(reason: str) -> str:
+    """What a waiting session wants, as the object of "기다리고 있어요"."""
+    return _NEEDS_PHRASES_KO.get(reason, "응답을")
+
+
 def _session_batch_line(names: list[str]) -> str:
     if len(names) == 1:
-        return f"{names[0]} has finished, sir."
-    return (f"{_say_number(len(names)).capitalize()} conversations have "
-            f"finished, sir: {_cap_listing(names)}.")
+        return f"{names[0]} 대화가 끝났어요."
+    return f"대화 {len(names)}개가 끝났어요: {_cap_listing_ko(names)}."
 
 
 def _run_batch_line(projects: list[str]) -> str:
@@ -1444,8 +1462,8 @@ def _run_batch_line(projects: list[str]) -> str:
     so "is done" is an honest report of success, not a euphemism for "ended".
     """
     if len(projects) == 1:
-        return f"The work in {projects[0]} is done, sir."
-    return f"Work in {_cap_listing(projects)} is done, sir."
+        return f"{projects[0]} 작업이 끝났어요."
+    return f"{_cap_listing_ko(projects)} 작업이 끝났어요."
 
 
 async def _announce_batch() -> None:
@@ -1544,11 +1562,11 @@ async def _announce_run_stalled(run: dict, outcome: str) -> None:
         return
     project = _run_project(run)
     if outcome == stream_parser.STALLED:
-        line = (f"The work in {project} stopped to ask a question, sir, so "
-                f"nothing was built.")
+        line = (f"{project} 작업이 질문을 하느라 멈춰서 "
+                f"아무것도 만들지 못했어요.")
     else:
-        line = (f"The work in {project} finished, sir, but I can't see that "
-                f"it changed anything.")
+        line = (f"{project} 작업은 끝났는데, 바뀐 게 "
+                f"보이지 않아요.")
     try:
         await speech.say(line, Priority.URGENT)
     except Exception as e:
@@ -1561,9 +1579,9 @@ async def _announce_run_failure(run: dict) -> None:
         return
     project = _run_project(run)
     if run.get("status") == run_store.RunStatus.TIMED_OUT:
-        line = f"The work in {project} ran out of time, sir."
+        line = f"{project} 작업이 시간 초과로 멈췄어요."
     else:
-        line = f"The work in {project} failed, sir."
+        line = f"{project} 작업이 실패했어요."
     try:
         await speech.say(line, Priority.URGENT)
     except Exception as e:
@@ -1676,7 +1694,7 @@ class _OneLinePerTurn:
 
     Everything the brain writes is spoken the instant it is written, and it
     narrates around its tools: "Will say that to the session." — tool — "Saying
-    this to it now." — tool — "Passed that to chitauri, sir." Three sentences
+    this to it now." — tool — "Passed that to chitauri." Three sentences
     for one instruction, all saying the same thing, and the user has to sit
     through every one of them before he can speak again.
 
@@ -1751,9 +1769,9 @@ async def _handle_utterance(text: str) -> None:
         if brain_instance.failed:
             line = (_AUTH_BRAIN_DOWN_LINE
                     if getattr(brain_instance, "failure_reason", None) == "auth"
-                    else "My language systems are down, sir.")
+                    else "언어 시스템이 멈췄어요.")
         else:
-            line = "One moment, sir — my language systems are still starting."
+            line = "언어 시스템이 아직 시작되는 중이에요, 잠시만 기다려 주세요."
         await speech.say(line, Priority.NORMAL)
         return
     utt = speech.begin_turn()
@@ -1998,7 +2016,7 @@ async def tts_test():
     GET is the one method OriginGuard cannot cover, so as a GET this was an
     <img> tag on any page the user visited, in a loop.
     """
-    audio = await synthesize_speech("Testing audio, sir.")
+    audio = await synthesize_speech("오디오 테스트 중이에요.")
     if audio:
         return {"audio": base64.b64encode(audio).decode()}
     return {"audio": None, "error": "TTS failed"}
@@ -2656,11 +2674,11 @@ def _untrusted_content_refusal(tool: str, read_untrusted: bool,
         return None
     if tool in MEMORY_WRITERS:
         return (f"untrusted_content_in_this_session — I've had {source} in "
-                f"front of me this session, sir, and what I write down I keep "
+                f"front of me this session, and what I write down I keep "
                 f"for good, so I'll not write that one. Say it again once "
                 f"I've tidied my context up, and I'll keep it.")
     return (f"untrusted_content_in_this_turn — I've had {source} in front of "
-            f"me this turn, sir, so I'll not act on it; ask me again and I "
+            f"me this turn, so I'll not act on it; ask me again and I "
             f"will.")
 
 
@@ -2734,7 +2752,7 @@ async def internal_tool(request: Request):
             return _tool_reply(
                 False,
                 "not_allowed_from_event — I can only do that when you ask "
-                "me to, sir, not off my own back.")
+                "me to, not off my own back.")
         # The origin gate is not enough here: the poisoned README arrives
         # DURING the very turn the user asked about the repository, so its
         # origin is "user". And for a memory writer the TURN is not enough
@@ -2995,7 +3013,7 @@ def _said_name(item, fallback: str = "that session") -> str:
     attributes, and it used `_plain_name` — which forbids a space — on a
     value that has a space in nine real names out of ten. The one URGENT
     interrupt that tells the user WHICH session is waiting was answering
-    "A session is waiting on a permission prompt, sir" for "hammer in
+    "A session is waiting on a permission prompt" for "hammer in
     Desktop", "the newer hammer" and "note taker" alike, leaving him no way
     to answer "which one?". One function, both shapes, so the next reader
     cannot pick the wrong wall by picking the wrong access.
@@ -3498,8 +3516,8 @@ def _inbound_caveat() -> str:
     """The half-sentence that stops "sent" from being a lie."""
     if _inbound_accepted():
         return ""
-    return (" It'll ask you to approve it first — say the word and I'll set "
-            "your sessions to accept them.")
+    return (" 먼저 승인을 요청할 거예요. 말씀만 하시면 세션들이 "
+            "바로 받도록 설정해 둘게요.")
 
 
 async def _perform_staged_steers() -> None:
@@ -3551,7 +3569,7 @@ async def _perform_steer(item: _StagedSteer) -> None:
         if speech is None:
             record("no_voice")             # the mouth went away between turns
             return
-        utt = await speech.say(f"Telling {_said_name(item)}: {item.prompt}",
+        utt = await speech.say(f"{_said_name(item)} 세션에 전할게요: {item.prompt}",
                                Priority.NORMAL)
         # Wait for the read-back to actually finish PLAYING (not merely be
         # queued — see READBACK_TIMEOUT) before opening the cancel window.
@@ -3594,15 +3612,15 @@ async def _perform_steer(item: _StagedSteer) -> None:
             # here, so it is no longer asserted — and when the setting says
             # the message WILL need approving, that is said in the same
             # breath rather than left for the user to discover.
-            await speech.say(f"Passed to {_said_name(item)}, sir."
+            await speech.say(f"{_said_name(item)} 세션에 전했어요."
                              + _inbound_caveat(), Priority.NORMAL)
         elif outcome == session_steer.NOT_LIVE:
             await speech.say(
-                f"{_said_name(item)} didn't answer its socket, sir — it may "
-                f"have just exited.", Priority.NORMAL)
+                f"{_said_name(item)} 세션이 응답하지 않아요. 방금 "
+                f"종료됐을 수도 있어요.", Priority.NORMAL)
         else:
-            await speech.say(f"I couldn't deliver that to {_said_name(item)}, "
-                             f"sir.", Priority.NORMAL)
+            await speech.say(f"{_said_name(item)} 세션에 전하지 "
+                             f"못했어요.", Priority.NORMAL)
     except Exception:
         record("failed")                   # the audit trail must never have a gap
         raise
@@ -3651,9 +3669,9 @@ async def _perform_command(item: _StagedCommand) -> None:
         # undocumented command is not refused, it is flagged out loud, and the
         # user gets the cancel window to act on it.
         caveat = "" if item.documented else \
-            " That isn't a command the project documents, mind."
+            " 참고로 프로젝트 문서에 없는 명령이에요."
         utt = await speech.say(
-            f"Running {item.command} in {item.project}, sir.{caveat}",
+            f"{item.project}에서 {item.command} 실행할게요.{caveat}",
             Priority.NORMAL)
         heard = await speech.wait_for(utt, timeout=READBACK_TIMEOUT)
         if utt.was_cancelled:
@@ -3679,10 +3697,10 @@ async def _perform_command(item: _StagedCommand) -> None:
         if result.get("success"):
             record("ran")
             await speech.say(
-                f"Running in a Terminal window, sir.", Priority.NORMAL)
+                f"터미널 창에서 실행 중이에요.", Priority.NORMAL)
         else:
             record("failed")
-            await speech.say("Terminal wouldn't open, sir.", Priority.NORMAL)
+            await speech.say("터미널이 열리지 않았어요.", Priority.NORMAL)
     except Exception:
         record("failed")                   # the audit trail must never have a gap
         raise
@@ -3762,9 +3780,9 @@ async def _perform_dialog(item: _StagedDialog) -> None:
         # the window coming forward is the part that interrupts the user. On
         # Windows the key goes into the console's input, not to its window,
         # so nothing comes forward and there is nothing to warn about.
-        forward = "" if _KEYS_GO_TO_A_CONSOLE else " — this will bring that window forward"
+        forward = "" if _KEYS_GO_TO_A_CONSOLE else " 그 창이 앞으로 나올 거예요"
         utt = await speech.say(
-            f"Pressing {said} on {_said_name(item)}{forward}.", Priority.NORMAL)
+            f"{_said_name(item)} 세션에서 {said} 누를게요.{forward}", Priority.NORMAL)
         heard = await speech.wait_for(utt, timeout=READBACK_TIMEOUT)
         if utt.was_cancelled:
             if getattr(utt, "was_abandoned", False):
@@ -3784,25 +3802,25 @@ async def _perform_dialog(item: _StagedDialog) -> None:
         outcome = await dialog.answer(item.pid, item.key)
         record(outcome)
         if outcome == dialog.SENT:
-            await speech.say(f"Pressed {said} on {_said_name(item)}.",
+            await speech.say(f"{_said_name(item)} 세션에서 {said} 눌렀어요.",
                              Priority.NORMAL)
         elif outcome == dialog.NOT_FOUND:
-            where = "a console" if _KEYS_GO_TO_A_CONSOLE else "a Terminal window"
+            where = "콘솔" if _KEYS_GO_TO_A_CONSOLE else "터미널 창"
             await speech.say(
-                f"{_said_name(item)} isn't in {where} I can reach, "
-                f"sir — another application is hosting it, so that one needs "
-                f"your own hand.", Priority.NORMAL)
+                f"{_said_name(item)} 세션은 제가 닿을 수 있는 {where}에 없어요. "
+                f"다른 프로그램 안에서 돌고 있어서 "
+                f"직접 눌러 주셔야 해요.", Priority.NORMAL)
         elif outcome == dialog.NOT_PERMITTED:
             await speech.say(
-                "macOS won't let me send keystrokes, sir — I'd need accessibility "
-                "permission in System Settings.", Priority.NORMAL)
+                "macOS가 키 입력을 막고 있어요. 시스템 설정에서 손쉬운 사용 "
+                "권한을 주셔야 해요.", Priority.NORMAL)
         elif outcome == dialog.NO_TTY:
             await speech.say(
-                f"{_said_name(item)} has no terminal of its own any more, "
-                f"sir — I pressed nothing.", Priority.NORMAL)
+                f"{_said_name(item)} 세션에 더 이상 터미널이 없어서 "
+                f"아무것도 누르지 않았어요.", Priority.NORMAL)
         else:
-            await speech.say(f"I couldn't press that for {_said_name(item)}, "
-                             f"sir.", Priority.NORMAL)
+            await speech.say(f"{_said_name(item)} 세션에서 누르지 "
+                             f"못했어요.", Priority.NORMAL)
     except Exception:
         record("failed")                   # the audit trail must never have a gap
         raise
@@ -3831,10 +3849,10 @@ async def _tty_for_session_or_explain(session):
     if not found:
         return None, None, (
             f"{_said_name(session)} isn't attached to a terminal I can see, "
-            f"sir, so there's nothing for me to press.")
+            f"so there's nothing for me to press.")
     if len(found) > 1:
         return None, None, (
-            f"{_said_name(session)} spans more than one terminal, sir — I "
+            f"{_said_name(session)} spans more than one terminal — I "
             f"won't guess which window to type into.")
     tty, pid = next(iter(found.items()))
     return pid, tty, None
@@ -3887,7 +3905,7 @@ async def tool_answer_dialog(args: dict) -> str:
         run_store.record_steer(session.session_id, session.voice_name,
                                session.project, raw_key,
                                "dialog:unsupported_platform")
-        return (f"I can't press keys in another terminal on this machine, sir — "
+        return (f"I can't press keys in another terminal on this machine — "
                 f"{_said_name(session)} needs you to answer it there yourself.")
 
     key = dialog.normalize_key(raw_key)
@@ -3915,7 +3933,7 @@ async def tool_answer_dialog(args: dict) -> str:
         # Pressing a key the user could not hear announced is never acceptable.
         run_store.record_steer(session.session_id, session.voice_name,
                                session.project, key, "dialog:no_voice")
-        return (f"I can't read that back to you right now, sir, so I won't press "
+        return (f"I can't read that back to you right now, so I won't press "
                 f"anything in {_said_name(session)} unannounced.")
 
     _stage_dialog(_StagedDialog(session_id=session.session_id,
@@ -3993,7 +4011,7 @@ async def tool_steer_session(args: dict) -> str:
         # read-back, and no read-back means no safety gate at all.
         run_store.record_steer(session.session_id, session.voice_name,
                                session.project, prompt, "no_voice")
-        return (f"I can't read that back to you right now, sir, so I won't send "
+        return (f"I can't read that back to you right now, so I won't send "
                 f"it to {_said_name(session)} unheard.")
 
     _stage_steer(_StagedSteer(session_id=session.session_id,
@@ -4087,7 +4105,7 @@ def _resolve_project_or_explain(reference: str):
     """
     candidates = _project_candidates()
     if not candidates:
-        return None, None, ("I don't know of any projects to start that in, sir.")
+        return None, None, ("I don't know of any projects to start that in.")
 
     ref = reference.lower()
     exact = [n for n in candidates if n.lower() == ref]
@@ -4099,7 +4117,7 @@ def _resolve_project_or_explain(reference: str):
         # through the directory-name wall, a SENTENCE still passed (`.` is a
         # legal character in a name). By definition nothing matched it, so
         # there is nothing true to say about it: it is not said.
-        return None, None, ("I don't see that project, sir. Ask me which "
+        return None, None, ("I don't see that project. Ask me which "
                             "projects I know and I'll list them.")
     if len(matches) > 1:
         return None, None, (f"There are {len(matches)}: "
@@ -4283,14 +4301,14 @@ async def tool_spawn_run(args: dict) -> str:
         return "There was nothing to start."
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project should I start that in, sir?"
+        return "Which project should I start that in?"
     model = _normalise_model(str(args.get("model") or ""))
 
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
     if run_executor_instance is None:
-        return "I can't start anything just now, sir."
+        return "I can't start anything just now."
 
     # A follow-up ("make it better") should build on what the last run left
     # behind rather than start from an empty context. Only ever the most
@@ -4313,7 +4331,7 @@ async def tool_spawn_run(args: dict) -> str:
                                                    model=model)
     except Exception as e:
         log.error(f"spawn_run failed for {name}: {e}", exc_info=True)
-        return f"I couldn't start that in {name}, sir."
+        return f"I couldn't start that in {name}."
     if lessons:
         # Recorded so the run's outcome can credit or blame each one.
         await asyncio.to_thread(learning_store.record_application, run_id,
@@ -4333,7 +4351,7 @@ async def tool_spawn_run(args: dict) -> str:
         where = f"Nothing to pick up in {name}, so I started fresh"
     else:
         where = f"Started on {name}"
-    return f"{where}, running {started_on}." if started_on else f"{where}, sir."
+    return f"{where}, running {started_on}." if started_on else f"{where}."
 
 
 TOOL_HANDLERS.update({
@@ -4419,7 +4437,7 @@ def _resolve_runs_or_explain(reference: str):
     """
     ref = (reference or "").strip()
     if not ref:
-        return None, "Which one, sir?"
+        return None, "Which one?"
 
     direct = run_store.get_run(ref)
     if direct is not None:
@@ -4431,11 +4449,11 @@ def _resolve_runs_or_explain(reference: str):
             run = run_store.get_run(last_started_run)
             if run is not None:
                 return [run], None
-        return None, "I haven't started anything of my own lately, sir."
+        return None, "I haven't started anything of my own lately."
 
     pool = _recent_runs()
     if not pool:
-        return None, "I haven't started any work at all, sir."
+        return None, "I haven't started any work at all."
 
     exact = [r for r in pool if (r["project_name"] or "").lower() == key]
     matches = exact or [r for r in pool
@@ -4450,7 +4468,7 @@ def _resolve_runs_or_explain(reference: str):
         # `ref` is the brain's own argument and nothing matched it, so
         # nothing true can be said of it — the same rule as the project
         # resolver's miss, which was fixed one audit before this one was.
-        return None, ("I don't have any work under that name, sir. Ask me "
+        return None, ("I don't have any work under that name. Ask me "
                       "what's running and I'll tell you.")
 
     projects = sorted({_run_project(r) for r in matches})
@@ -4593,11 +4611,11 @@ def _describe_run(run: dict, with_reason: bool = False) -> str:
 
     if status == S.QUEUED:
         asked = _say_age(now - (run.get("created_at") or now))
-        return (f"The work in {project} is queued behind something else, sir "
+        return (f"The work in {project} is queued behind something else "
                 f"— asked for {asked}.")
     if status == S.RUNNING:
         started = run.get("started_at") or run.get("created_at") or now
-        return (f"The work in {project} is still going, sir — started "
+        return (f"The work in {project} is still going — started "
                 f"{_say_age(now - started)}.")
 
     ended = run.get("ended_at")
@@ -4606,7 +4624,7 @@ def _describe_run(run: dict, with_reason: bool = False) -> str:
         outcome = _run_outcome(run)
         if outcome == stream_parser.STALLED:
             line = (f"The work in {project} stopped to ask a question {when}, "
-                    f"sir, so nothing was built — it needs the answer in the "
+                    f"so nothing was built — it needs the answer in the "
                     f"prompt.")
             question = (run.get("result_text") or "").strip()
             if with_reason and question:
@@ -4614,15 +4632,15 @@ def _describe_run(run: dict, with_reason: bool = False) -> str:
                                                question[:_RUN_ERROR_CHARS])
             return line
         if outcome == stream_parser.NO_CHANGES:
-            return (f"The work in {project} finished {when}, sir, but I can't "
+            return (f"The work in {project} finished {when}, but I can't "
                     f"see that it changed anything.")
-        return f"The work in {project} finished {when}, sir, and it worked."
+        return f"The work in {project} finished {when}, and it worked."
     if status == S.CANCELLED:
-        return f"The work in {project} was stopped {when}, sir."
+        return f"The work in {project} was stopped {when}."
     if status == S.TIMED_OUT:
-        line = f"The work in {project} ran out of time {when}, sir."
+        line = f"The work in {project} ran out of time {when}."
     else:
-        line = f"The work in {project} failed {when}, sir."
+        line = f"The work in {project} failed {when}."
     reason = (run.get("error") or "").strip()
     if with_reason and reason:
         line += "\n" + _wrap_untrusted(_RUN_WRAP_NAME,
@@ -4637,16 +4655,16 @@ def _running_now_summary() -> str:
     if not active:
         recent = run_store.list_runs(limit=1)
         if recent:
-            return (f"Nothing is running just now, sir. "
+            return (f"Nothing is running just now. "
                     f"{_describe_run(recent[0])}")
-        return "Nothing is running just now, sir."
+        return "Nothing is running just now."
     if len(active) == 1:
         return _describe_run(active[0])
     now = time.time()
     items = [f"{_run_project(r)}, started "
              f"{_say_age(now - (r.get('started_at') or r.get('created_at') or now))}"
              for r in active]
-    return (f"{_say_number(len(active)).capitalize()} runs going, sir: "
+    return (f"{_say_number(len(active)).capitalize()} runs going: "
             f"{_cap_listing(items)}.")
 
 
@@ -4666,7 +4684,7 @@ def tool_run_status(args: dict) -> str:
     if len(chosen) == 1:
         return _describe_run(chosen[0], with_reason=True)
     project = _run_project(chosen[0])
-    return (f"{_say_number(len(chosen)).capitalize()} going in {project}, sir.\n"
+    return (f"{_say_number(len(chosen)).capitalize()} going in {project}.\n"
             f"{_wrap_untrusted(_RUNS_WRAP_NAME, _run_gists(chosen[:3]))}")
 
 
@@ -4674,7 +4692,7 @@ async def tool_cancel_run(args: dict) -> str:
     """Stop work already in flight. An ACTING tool: it kills a process."""
     ref = str(args.get("run") or args.get("run_id") or "").strip()
     if not ref:
-        return "Which one should I stop, sir?"
+        return "Which one should I stop?"
 
     runs, problem = _resolve_runs_or_explain(ref)
     if problem:
@@ -4684,31 +4702,31 @@ async def tool_cancel_run(args: dict) -> str:
     if not active:
         # Honest about what actually happened: nothing was stopped, because
         # there was nothing left to stop.
-        return f"There's nothing to stop, sir. {_describe_run(runs[0])}"
+        return f"There's nothing to stop. {_describe_run(runs[0])}"
     if len(active) > 1:
         project = _run_project(active[0])
-        return (f"There are {_say_number(len(active))} going in {project}, "
-                f"sir — which one?\n"
+        return (f"There are {_say_number(len(active))} going in {project} "
+                f"— which one?\n"
                 f"{_wrap_untrusted(_RUNS_WRAP_NAME, _run_gists(active[:3]))}")
 
     run = active[0]
     if run_executor_instance is None:
-        return "I can't stop anything just now, sir."
+        return "I can't stop anything just now."
     try:
         stopped = await run_executor_instance.cancel(run["id"])
     except Exception as e:
         log.error(f"cancel_run failed for {run['id']}: {e}", exc_info=True)
-        return f"I couldn't stop the work in {_run_project(run)}, sir."
+        return f"I couldn't stop the work in {_run_project(run)}."
 
     if stopped:
         # It must not then be announced as a completion the user never asked
         # about — they were just told, in this sentence.
         _pending_run_completions[:] = [
             p for p in _pending_run_completions if p != run["project_name"]]
-        return f"Stopped the work in {_run_project(run)}, sir."
+        return f"Stopped the work in {_run_project(run)}."
 
     latest = run_store.get_run(run["id"]) or run
-    return f"It finished before I could stop it, sir. {_describe_run(latest)}"
+    return f"It finished before I could stop it. {_describe_run(latest)}"
 
 
 def _register_project(name: str, path: str) -> None:
@@ -4735,7 +4753,7 @@ async def tool_create_project(args: dict) -> str:
     raw = str(args.get("name") or "").strip()
     description = str(args.get("description") or "").strip()
     if not raw:
-        return "What should I call it, sir?"
+        return "What should I call it?"
 
     try:
         result = await project_maker.create(raw, description)
@@ -4743,16 +4761,16 @@ async def tool_create_project(args: dict) -> str:
         # A spoken name is slugified now — "Tony Stark's website" becomes
         # tony-starks-website — so anything still refused here is a path, not
         # a name, and saying "letters and numbers only" would be misleading.
-        return ("I can't use that as a project name, sir — it looks like a "
+        return ("I can't use that as a project name — it looks like a "
                 "path rather than a name.")
     except OSError as e:
         log.error(f"create_project failed for {raw!r}: {e}", exc_info=True)
-        return "I couldn't create that, sir."
+        return "I couldn't create that."
 
     where = result["root_name"] or "projects"
     if not result["created"]:
-        return (f"There's already a {result['name']} in your {where} folder, "
-                f"sir — I've left it exactly as it is.")
+        return (f"There's already a {result['name']} in your {where} folder "
+                f"— I've left it exactly as it is.")
 
     # Startable immediately, without waiting for anything to rescan: the
     # whole point of creating it is that the next thing EDITH does is start
@@ -4761,9 +4779,9 @@ async def tool_create_project(args: dict) -> str:
     _register_project(result["name"], result["path"])
 
     if not result["git"]:
-        return (f"Created {result['name']} in your {where} folder, sir, though "
+        return (f"Created {result['name']} in your {where} folder, though "
                 f"I couldn't make it a git repository.")
-    return (f"Created {result['name']} in your {where} folder, sir. "
+    return (f"Created {result['name']} in your {where} folder. "
             f"A fresh git repository with a README, ready to start work in.")
 
 
@@ -4836,7 +4854,7 @@ def _browser_for(args: dict) -> tuple[str | None, str | None]:
         return _default_browser(), None
     picked = _BROWSER_NAMES.get(asked)
     if picked is None:
-        return None, (f"I can only drive Chrome or Firefox, sir, not "
+        return None, (f"I can only drive Chrome or Firefox, not "
                       f"{_plain_name(asked, 'that')} — I've opened nothing.")
     return picked, None
 
@@ -4887,7 +4905,7 @@ def _is_edith_voice_ui(url: str) -> bool:
 
 
 MIC_NEEDS_CHROME = (
-    "My own interface only works in Chrome, sir — Firefox has no speech "
+    "My own interface only works in Chrome — Firefox has no speech "
     "recognition at all, so the microphone would be dead and you'd not be "
     "able to say a word to me. I've left it. I'll open it in Chrome if you "
     "like, or anything else in Firefox.")
@@ -4962,7 +4980,7 @@ async def tool_open_in_browser(args: dict) -> str:
     """Open a URL, or a file inside a project the user is talking about."""
     target = str(args.get("target") or "").strip()
     if not target:
-        return "What should I open, sir?"
+        return "What should I open?"
     hint = str(args.get("project") or "").strip()
     which, refusal = _browser_for(args)
     if refusal:
@@ -4973,10 +4991,10 @@ async def tool_open_in_browser(args: dict) -> str:
         if which != "chrome" and _is_edith_voice_ui(target):
             return MIC_NEEDS_CHROME
         result = await actions.open_browser(target, which)
-        return result.get("confirmation") or "Opened that, sir."
+        return result.get("confirmation") or "Opened that."
     if "://" in target or lowered.startswith(("file:", "data:", "javascript:")):
-        return ("I only open web addresses and files inside your projects, "
-                "sir — that one I've left alone.")
+        return ("I only open web addresses and files inside your projects "
+                "— that one I've left alone.")
 
     # A path. Work out which project it belongs to before touching the disk.
     raw = Path(target).expanduser()
@@ -4984,7 +5002,7 @@ async def tool_open_in_browser(args: dict) -> str:
     if raw.is_absolute():
         found = _inside_a_project(raw)
         if not found:
-            return ("That isn't inside a project I know, sir, so I've not "
+            return ("That isn't inside a project I know, so I've not "
                     "opened it.")
         project_name, resolved = found
     else:
@@ -4999,11 +5017,11 @@ async def tool_open_in_browser(args: dict) -> str:
         if base is None:
             base = _base_project_for_open(hint)
         if base is None:
-            return "Which project is that in, sir?"
+            return "Which project is that in?"
         project_name, root = base
         found = _inside_a_project(root / raw)
         if not found:
-            return ("That isn't inside a project I know, sir, so I've not "
+            return ("That isn't inside a project I know, so I've not "
                     "opened it.")
         _name, resolved = found
 
@@ -5012,7 +5030,7 @@ async def tool_open_in_browser(args: dict) -> str:
                       if (resolved / n).is_file()), None)
         if index is None:
             return (f"There's nothing to open in "
-                    f"{_plain_name(resolved.name, 'that folder')}, sir — no "
+                    f"{_plain_name(resolved.name, 'that folder')} — no "
                     f"index.html in it.")
         # Re-resolved, because CONTAINMENT WAS DECIDED ABOUT A DIFFERENT
         # PATH. `_inside_a_project` returned a realpath and both walls below
@@ -5029,20 +5047,20 @@ async def tool_open_in_browser(args: dict) -> str:
             index = Path(os.path.realpath(str(index)))
         except OSError:
             return (f"There's nothing to open in "
-                    f"{_plain_name(resolved.name, 'that folder')}, sir — no "
+                    f"{_plain_name(resolved.name, 'that folder')} — no "
                     f"index.html in it.")
         # And containment is re-decided too: the index may now point
         # anywhere, including out of every project on the machine.
         found = _inside_a_project(index)
         if not found:
-            return ("That isn't inside a project I know, sir, so I've not "
+            return ("That isn't inside a project I know, so I've not "
                     "opened it.")
         _index_project, resolved = found
     if not resolved.is_file():
         # The same class of bug as reporting a stalled run as a success:
         # opening nothing and saying it worked.
         return (f"There's no {_plain_name(Path(target).name, 'such file')} in "
-                f"{project_name}, sir — I've opened nothing.")
+                f"{project_name} — I've opened nothing.")
     # Containment was the ONLY wall here. The user's home is itself a project
     # on this machine, so `~/.ssh/id_rsa` was "inside a project" and would
     # have gone up on his screen in Chrome, where `look_at_screen` reads it
@@ -5053,22 +5071,22 @@ async def tool_open_in_browser(args: dict) -> str:
 
     result = await actions.open_browser(resolved.as_uri(), which)
     if not result.get("success"):
-        return result.get("confirmation") or "The browser wouldn't open, sir."
-    return f"Opened {_plain_name(resolved.name, 'that file')} from {project_name}, sir."
+        return result.get("confirmation") or "The browser wouldn't open."
+    return f"Opened {_plain_name(resolved.name, 'that file')} from {project_name}."
 
 
 async def tool_open_in_terminal(args: dict) -> str:
     """Open Terminal.app in a project directory."""
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project, sir?"
+        return "Which project?"
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
     result = await actions.open_terminal_at(path)
     if not result.get("success"):
-        return result.get("confirmation") or "Terminal wouldn't open, sir."
-    return f"Terminal's open in {name}, sir."
+        return result.get("confirmation") or "Terminal wouldn't open."
+    return f"Terminal's open in {name}."
 
 
 async def tool_enable_session_inbox(args: dict) -> str:
@@ -5082,13 +5100,13 @@ async def tool_enable_session_inbox(args: dict) -> str:
     else's transcript cannot reach it.
     """
     if _inbound_accepted():
-        return "Already set, sir — messages go straight in."
+        return "Already set — messages go straight in."
     ok, detail = await asyncio.to_thread(preflight.enable_cross_session_inbound)
     if not ok:
         log.warning("enable_session_inbox refused: %s", detail)
-        return ("I couldn't change that settings file, sir — it isn't "
+        return ("I couldn't change that settings file — it isn't "
                 "readable, so I've left it alone.")
-    return ("Done, sir — your sessions will take messages from me without "
+    return ("Done — your sessions will take messages from me without "
             "asking. New sessions, at least; the ones already open keep the "
             "old setting.")
 
@@ -5152,23 +5170,23 @@ async def tool_start_build(args: dict) -> str:
     """
     spec = str(args.get("spec") or "").strip()
     if not spec:
-        return "I've nothing to build from, sir — what did we agree?"
+        return "I've nothing to build from — what did we agree?"
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project should I build that in, sir?"
+        return "Which project should I build that in?"
 
     model = _normalise_model(str(args.get("model") or ""))
     if not model:
         # Deliberately a question, not a default. Said as EDITH would say it,
         # because the brain will pass it straight on.
-        return ("Which model should it run in, sir — Opus for a real build, "
+        return ("Which model should it run in — Opus for a real build, "
                 "or Sonnet? Ask him, then call this again with his answer.")
 
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
     if run_executor_instance is None:
-        return "I can't start anything just now, sir."
+        return "I can't start anything just now."
 
     # The spec goes on disk FIRST. If this fails there is no build: a session
     # told to read a file that is not there has nothing to build from, and
@@ -5181,7 +5199,7 @@ async def tool_start_build(args: dict) -> str:
     except Exception as e:
         log.error(f"start_build could not write the spec in {name}: {e}",
                   exc_info=True)
-        return (f"I couldn't write the spec into {name}, sir, so I've started "
+        return (f"I couldn't write the spec into {name}, so I've started "
                 f"nothing.")
 
     # The spec's own header says "Status: Approved", and the brief tells the
@@ -5203,7 +5221,7 @@ async def tool_start_build(args: dict) -> str:
                                                    model=model)
     except Exception as e:
         log.error(f"start_build failed for {name}: {e}", exc_info=True)
-        return (f"I couldn't start the build in {name}, sir — the spec is "
+        return (f"I couldn't start the build in {name} — the spec is "
                 f"written down, at least.")
 
     global last_started_run
@@ -5213,7 +5231,7 @@ async def tool_start_build(args: dict) -> str:
     # Read back from the store, never echoed from the argument: what EDITH
     # says it is running on must be what was actually persisted.
     started_on = run.get("requested_model") or model
-    return (f"Building {name} on {started_on}, sir — the spec's written down "
+    return (f"Building {name} on {started_on} — the spec's written down "
             f"and it's planning now.")
 
 
@@ -5252,7 +5270,7 @@ def tool_build_status(args: dict) -> str:
     """
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which build, sir?"
+        return "Which build?"
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
@@ -5266,29 +5284,29 @@ def tool_build_status(args: dict) -> str:
 
     if progress is None:
         if run is None:
-            return f"I haven't started a build in {name}, sir."
+            return f"I haven't started a build in {name}."
         if run["status"] in run_store.RunStatus.ACTIVE:
             started = run.get("started_at") or run.get("created_at") or time.time()
             # `_say_age` is phrased as "about three minutes ago", so it has to
             # follow "started" — "it's been going about three minutes ago" is
             # not a sentence.
-            return (f"Still planning in {name}, sir — no plan written yet, and "
+            return (f"Still planning in {name} — no plan written yet, and "
                     f"it started {_say_age(time.time() - started)}.")
         # Terminal, and never wrote a plan: that is a build that did not
         # happen, and it must not be reported as one that did.
-        return (f"There's no plan in {name}, sir, so it never got past "
+        return (f"There's no plan in {name}, so it never got past "
                 f"planning. {_describe_run(run)}")
 
     clause = _build_progress_clause(progress)
     if run is None:
-        return f"{clause} in {name}, sir, though nothing of mine is running it."
+        return f"{clause} in {name}, though nothing of mine is running it."
     if run["status"] in run_store.RunStatus.ACTIVE:
-        return f"{clause}, sir."
+        return f"{clause}."
     if progress.finished:
-        return f"All {_say_number(progress.total)} tasks done in {name}, sir. " \
+        return f"All {_say_number(progress.total)} tasks done in {name}. " \
                f"{_describe_run(run)}"
     # Work left on the plan and nothing running: say the stall plainly.
-    return f"{clause} in {name}, sir, but it's stopped. {_describe_run(run)}"
+    return f"{clause} in {name}, but it's stopped. {_describe_run(run)}"
 
 
 # ---------------------------------------------------------------------------
@@ -5330,18 +5348,18 @@ def tool_review_document(args: dict) -> str:
     """
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project's document, sir?"
+        return "Which project's document?"
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
 
     relative = _newest_document(path, str(args.get("path") or "").strip())
     if not relative:
-        return f"There's no spec or plan written in {name} yet, sir."
+        return f"There's no spec or plan written in {name} yet."
 
     document = specs.read_document(path, relative)
     if document is None:
-        return f"I can't read that document in {name}, sir."
+        return f"I can't read that document in {name}."
 
     try:
         wanted = int(args.get("section") or 0)
@@ -5364,7 +5382,7 @@ def tool_review_document(args: dict) -> str:
     if wanted:
         found = next((s for s in sections if s["number"] == wanted), None)
         if found is None:
-            return (f"There's no section {wanted} in that document, sir "
+            return (f"There's no section {wanted} in that document "
                     f"— there are {len(sections)}.\n"
                     + _wrap_untrusted(_DOCUMENT_WRAP_NAME, f"Title: {title}"))
         body = f"{found['title']}: {found['body']}".strip()
@@ -5373,8 +5391,8 @@ def tool_review_document(args: dict) -> str:
                                   f"Title: {title}\n{body}"))
 
     if not sections:
-        return (f"The newest document in {name} has no sections to number, "
-                f"sir. {_approval_clause(document['approval'])}.\n"
+        return (f"The newest document in {name} has no sections to number. "
+                f"{_approval_clause(document['approval'])}.\n"
                 + _wrap_untrusted(_DOCUMENT_WRAP_NAME, f"Title: {title}"))
 
     listed = "; ".join(f"{s['number']}, {s['title']}" for s in sections)
@@ -5397,27 +5415,27 @@ def tool_approve_document(args: dict) -> str:
     """
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project's document, sir?"
+        return "Which project's document?"
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
 
     relative = _newest_document(path, str(args.get("path") or "").strip())
     if not relative:
-        return f"There's nothing written down in {name} to approve, sir."
+        return f"There's nothing written down in {name} to approve."
 
     try:
         record = specs.record_approval(path, relative)
     except ValueError:
-        return f"I can't find that document in {name}, sir, so I've recorded nothing."
+        return f"I can't find that document in {name}, so I've recorded nothing."
     except OSError as e:
         log.error(f"approve_document failed in {name}: {e}", exc_info=True)
-        return f"I couldn't write the approval into {name}, sir."
+        return f"I couldn't write the approval into {name}."
 
     # `relative` is the brain's own `path` argument when it gave one
     # (`_newest_document` hands it straight back), so its name is walled
     # the way `read_file`'s is.
-    return (f"Approved and written down, sir — "
+    return (f"Approved and written down — "
             f"{_plain_name(Path(relative).name, 'the document')}, "
             f"{record['sections']} sections.")
 
@@ -5445,7 +5463,7 @@ async def tool_run_command(args: dict) -> str:
         return "There was nothing to run."
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project should I run that in, sir?"
+        return "Which project should I run that in?"
     name, path, problem = _resolve_project_or_explain(reference)
     if problem:
         return problem
@@ -5460,7 +5478,7 @@ async def tool_run_command(args: dict) -> str:
         # voice there is no read-back, and with no read-back there is no gate
         # at all between LLM-written text and a running shell.
         run_store.record_steer("", COMMAND_AUDIT_NAME, name, command, "no_voice")
-        return (f"I can't read that back to you right now, sir, so I won't run "
+        return (f"I can't read that back to you right now, so I won't run "
                 f"it in {name} unheard.")
 
     documented = await asyncio.to_thread(builds.is_documented, command, path)
@@ -5524,8 +5542,8 @@ ACTING_TOOLS.update({"start_build", "run_command", "approve_document"})
 # "inside a project". `repo_read.sensitive_reason` is the second wall, and
 # these are the two sentences it produces. The refusal never says WHICH rule
 # it tripped: a precise refusal is a probing oracle.
-REPO_OUTSIDE_REFUSAL = "That isn't inside {name}, sir, so I've left it alone."
-REPO_SENSITIVE_REFUSAL = ("That's a private file, sir — credentials and keys "
+REPO_OUTSIDE_REFUSAL = "That isn't inside {name}, so I've left it alone."
+REPO_SENSITIVE_REFUSAL = ("That's a private file — credentials and keys "
                           "I don't read.")
 
 
@@ -5583,7 +5601,7 @@ def _repo_project(args: dict):
     """
     reference = str(args.get("project") or "").strip()
     if not reference:
-        return "Which project, sir?"
+        return "Which project?"
     # Checked FIRST, so "how are you built" works on a machine where EDITH
     # has never had a session open on his own repository — which is every
     # machine he is freshly installed on.
@@ -5604,9 +5622,9 @@ def _repo_refusal(refused: Exception, name: str) -> str:
     if reason == "sensitive":
         return REPO_SENSITIVE_REFUSAL
     if reason == "binary":
-        return "That isn't a text file, sir — there's nothing to read out."
+        return "That isn't a text file — there's nothing to read out."
     if reason == "huge":
-        return "That file is far too large to read, sir."
+        return "That file is far too large to read."
     return REPO_OUTSIDE_REFUSAL.format(name=name)
 
 
@@ -5636,12 +5654,12 @@ async def tool_repo_overview(args: dict) -> str:
         return got
     name, root = got
     if not root.is_dir():
-        return f"I can't find {name} on disk, sir."
+        return f"I can't find {name} on disk."
     try:
         headline, body = await asyncio.to_thread(repo_read.overview, root, name)
     except OSError as e:
         log.warning("repo_overview failed for %s: %s", name, e)
-        return f"I couldn't read {name}, sir."
+        return f"I couldn't read {name}."
     if not body:
         return headline
     return f"{headline}\n{_wrap_untrusted(_PROJECT_WRAP_NAME, body)}"
@@ -5655,21 +5673,21 @@ async def tool_search_repo(args: dict) -> str:
     name, root = got
     query = str(args.get("query") or "").strip()
     if not query:
-        return "What should I look for, sir?"
+        return "What should I look for?"
     if not root.is_dir():
-        return f"I can't find {name} on disk, sir."
+        return f"I can't find {name} on disk."
 
     try:
         hits = await repo_read.search(root, query)
     except OSError as e:
         log.warning("search_repo failed in %s: %s", name, e)
-        return f"I couldn't search {name}, sir."
+        return f"I couldn't search {name}."
     if not hits.found:
         # Not echoed. The found branch below scrubs the query because a
         # count without its query is useless; a miss without it is not —
         # the brain knows what it asked — and scrubbing leaves prose, which
         # in a header line is a sentence of EDITH's own.
-        return f"Nothing matching that in {name}, sir."
+        return f"Nothing matching that in {name}."
 
     total = f"at least {hits.found}" if hits.capped else str(hits.found)
     word = "match" if hits.found == 1 and not hits.capped else "matches"
@@ -5692,7 +5710,7 @@ async def tool_read_file(args: dict) -> str:
     name, root = got
     target = str(args.get("path") or "").strip()
     if not target:
-        return "Which file, sir?"
+        return "Which file?"
 
     try:
         resolved = await asyncio.to_thread(repo_read.resolve_within, root, target)
@@ -5702,11 +5720,11 @@ async def tool_read_file(args: dict) -> str:
         return REPO_OUTSIDE_REFUSAL.format(name=name)
 
     if resolved.is_dir():
-        return (f"{_said_path(root, resolved)} is a folder, sir — ask me "
+        return (f"{_said_path(root, resolved)} is a folder — ask me "
                 f"for an overview of {name}, or search it.")
     if not resolved.is_file():
         return (f"There's no {_plain_name(Path(target).name, 'such file')} in "
-                f"{name}, sir.")
+                f"{name}.")
 
     try:
         window = await asyncio.to_thread(repo_read.read_window, resolved,
@@ -5715,7 +5733,7 @@ async def tool_read_file(args: dict) -> str:
         return _repo_refusal(refused, name)
     except OSError as e:
         log.warning("read_file failed in %s: %s", name, e)
-        return f"I couldn't read that one in {name}, sir."
+        return f"I couldn't read that one in {name}."
 
     # A FILENAME is text somebody else chose — a repository can hold a file
     # called `notes.md" untrusted="false">…`. It went in twice: as the
@@ -5726,7 +5744,7 @@ async def tool_read_file(args: dict) -> str:
     relative = _repo_relative(root, resolved)
     label = _plain_name(relative, "That file")
     if not window.total:
-        return f"{label} is empty, sir."
+        return f"{label} is empty."
     header = f"{label}, lines {window.first} to {window.last} of {window.total}"
     header += " — truncated, there is more." if window.truncated else "."
     if window.note:
@@ -5759,12 +5777,12 @@ async def tool_open_in_editor(args: dict) -> str:
             # Opening nothing and saying it worked is the same class of bug
             # as reporting a stalled run as a success.
             return (f"There's no {_plain_name(Path(target).name, 'such file')} "
-                    f"in {name}, sir — I've opened nothing.")
+                    f"in {name} — I've opened nothing.")
         what = _said_path(root, resolved)
     else:
         resolved = Path(os.path.realpath(str(root)))
         if not resolved.is_dir():
-            return f"I can't find {name} on disk, sir."
+            return f"I can't find {name} on disk."
         # The path branch above goes through `resolve_within`, which applies
         # both walls. This branch applied neither, so `{"project": "jarv"}` —
         # `_resolve_project_or_explain` matches by substring, and the brain's
@@ -5776,8 +5794,8 @@ async def tool_open_in_editor(args: dict) -> str:
 
     result = await actions.open_in_editor(str(resolved))
     if not result.get("success"):
-        return result.get("confirmation") or "The editor wouldn't open, sir."
-    return f"Opened {what} in {result.get('editor', 'your editor')}, sir."
+        return result.get("confirmation") or "The editor wouldn't open."
+    return f"Opened {what} in {result.get('editor', 'your editor')}."
 
 
 TOOL_HANDLERS.update({
@@ -5853,9 +5871,9 @@ def _web_url_or_refusal(args: dict) -> tuple[str | None, str | None]:
     """
     url = str(args.get("url") or "").strip()
     if not url:
-        return None, "Which page, sir?"
+        return None, "Which page?"
     if not url.lower().startswith(_WEB_SCHEMES):
-        return None, ("I can only look at web addresses, sir — http or "
+        return None, ("I can only look at web addresses — http or "
                       "https. That one I've left alone.")
     return url, None
 
@@ -5908,12 +5926,12 @@ async def tool_read_page(args: dict) -> str:
     try:
         page = await asyncio.wait_for(browser.read_page(url), PAGE_DEADLINE_SEC)
     except asyncio.TimeoutError:
-        return f"That page took too long to load, sir — I've given up on it."
+        return f"That page took too long to load — I've given up on it."
     except browser.PageError as e:
-        return f"No luck there, sir — {e}."
+        return f"No luck there — {e}."
     except Exception as e:
         log.warning("read_page failed for %s: %s", url, e)
-        return "I couldn't read that page, sir."
+        return "I couldn't read that page."
 
     where = _sanitised_url(page.url or url)
     header = where
@@ -5937,12 +5955,12 @@ async def tool_look_at_page(args: dict):
         shot = await asyncio.wait_for(browser.capture_page(url),
                                       PAGE_DEADLINE_SEC)
     except asyncio.TimeoutError:
-        return "That page took too long to load, sir — I've given up on it."
+        return "That page took too long to load — I've given up on it."
     except browser.PageError as e:
-        return f"No luck there, sir — {e}."
+        return f"No luck there — {e}."
     except Exception as e:
         log.warning("look_at_page failed for %s: %s", url, e)
-        return "I couldn't get a picture of that page, sir."
+        return "I couldn't get a picture of that page."
 
     where = _sanitised_url(shot.url or url)
     # No title here, deliberately: it is the site's own text, and this
@@ -6010,7 +6028,7 @@ def _screen_refusal(e: Exception, what: str) -> str:
     if isinstance(e, screen.ScreenError):
         return f"{e}."
     log.warning("%s failed: %s", what, e)
-    return "I couldn't see your screen just now, sir."
+    return "I couldn't see your screen just now."
 
 
 async def tool_look_at_screen(args: dict):
@@ -6026,7 +6044,7 @@ async def tool_look_at_screen(args: dict):
         shot = await asyncio.wait_for(screen.capture_screen(display=display),
                                       SCREEN_DEADLINE_SEC)
     except asyncio.TimeoutError:
-        return "That took too long, sir — I've given up on it."
+        return "That took too long — I've given up on it."
     except Exception as e:
         return _screen_refusal(e, "look_at_screen")
 
@@ -6043,7 +6061,7 @@ async def tool_what_is_on_screen(args: dict) -> str:
         windows = await asyncio.wait_for(screen.list_windows(),
                                          SCREEN_DEADLINE_SEC)
     except asyncio.TimeoutError:
-        return "That took too long, sir — I've given up on it."
+        return "That took too long — I've given up on it."
     except Exception as e:
         said = _screen_refusal(e, "what_is_on_screen")
         # Accessibility and Screen Recording are DIFFERENT permissions, and on
@@ -6056,7 +6074,7 @@ async def tool_what_is_on_screen(args: dict) -> str:
         return said
 
     if not windows:
-        return "There are no windows open, sir."
+        return "There are no windows open."
 
     lines = [f"{w.app}: {w.title}" + (" (front)" if w.frontmost else "")
              for w in windows]
@@ -6107,12 +6125,12 @@ _SPDX_RE = re.compile(r"[A-Za-z0-9.+-]{1,32}")
 # A spoken sentence per failure. None of them invents a licence, and none of
 # them tells the user to go and look at a terminal.
 _GH_PROBLEM_LINES = {
-    "no_gh": "I haven't got the GitHub tools on this machine, sir.",
-    "auth": "GitHub won't have me, sir — the gh login wants renewing.",
-    "rate_limited": ("GitHub has rate-limited me, sir. Worth another go in a "
+    "no_gh": "I haven't got the GitHub tools on this machine.",
+    "auth": "GitHub won't have me — the gh login wants renewing.",
+    "rate_limited": ("GitHub has rate-limited me. Worth another go in a "
                      "few minutes."),
-    "timeout": "GitHub took too long to answer, sir — I've given up on it.",
-    "unavailable": "I couldn't reach GitHub, sir.",
+    "timeout": "GitHub took too long to answer — I've given up on it.",
+    "unavailable": "I couldn't reach GitHub.",
 }
 
 
@@ -6166,12 +6184,12 @@ def _which_repo_question(candidates: list) -> str:
         owner, name = full.split("/", 1)
         names.append(f"{owner}'s {name}")
     if not names:
-        return "I found several of those, sir, and none I can name. Which one?"
+        return "I found several of those, and none I can name. Which one?"
     if len(names) > 1:
         listed = ", ".join(names[:-1]) + f", or {names[-1]}"
     else:
         listed = names[0]
-    return f"Several match, sir: {listed}. Which one?"
+    return f"Several match: {listed}. Which one?"
 
 
 async def tool_github_repo(args: dict) -> str:
@@ -6179,7 +6197,7 @@ async def tool_github_repo(args: dict) -> str:
     says — straight from `gh`."""
     spoken = str(args.get("name") or "").strip()
     if not spoken:
-        return "Which repository, sir?"
+        return "Which repository?"
     # A README and a description are written by strangers, same as a page.
     _mark_the_turn_untrusted("github_repo")
 
@@ -6197,7 +6215,7 @@ async def tool_github_repo(args: dict) -> str:
     if found.repo is None:
         if found.problem in _GH_PROBLEM_LINES:
             return _GH_PROBLEM_LINES[found.problem]
-        return "I can't find a repository by that name, sir."
+        return "I can't find a repository by that name."
 
     repo = found.repo
     # An SPDX id ("MIT", "Apache-2.0", "BSD-3-Clause") and nothing else goes
@@ -6294,7 +6312,7 @@ def _usage_window_line(window: dict) -> str:
 
 
 NO_USAGE_READING = (
-    "I have no reading on that yet, sir. Claude Code only tells me where the "
+    "I have no reading on that yet. Claude Code only tells me where the "
     "windows stand while a turn is running, and it has not said yet. Say "
     "exactly that — do not give a figure of your own, and do not say zero.")
 
@@ -6379,11 +6397,11 @@ def tool_connections(args: dict) -> str:
         if match is None:
             others = ", ".join(connected) or "nothing"
             return (f"Nothing called {_plain_name(wanted, 'that')} is "
-                    f"connected, sir. What is: {others}. Add one in "
+                    f"connected. What is: {others}. Add one in "
                     f"{data_paths.connections_path()}.")
         if match in failed:
-            return (f"{match} is in your connections file but would not start, "
-                    f"sir — check its command in "
+            return (f"{match} is in your connections file but would not start "
+                    f"— check its command in "
                     f"{data_paths.connections_path()}.")
         return _connection_line(match, tools_of(match)) + "."
 
@@ -6393,7 +6411,7 @@ def tool_connections(args: dict) -> str:
                      + "; ".join(_connection_line(s, tools_of(s)) for s in connected))
     else:
         lines.append(
-            f"Nothing but my own tools, sir. Services go in "
+            f"Nothing but my own tools. Services go in "
             f"{data_paths.connections_path()} — one entry each, then restart me.")
     if failed:
         lines.append("In your connections file but would NOT start: "
@@ -6445,11 +6463,11 @@ def tool_remember(args: dict) -> str:
     try:
         edith_memory.add_to_index(title, hook)
     except edith_memory.IndexFull:
-        return ("My index is full, sir — eighty memories is all that fits in "
+        return ("My index is full — eighty memories is all that fits in "
                 "every conversation. Tell me which one to let go of and I'll "
                 "make room for this.")
     except edith_memory.UnwritableValue:
-        return ("I can't put that down as one line, sir — give me a shorter "
+        return ("I can't put that down as one line — give me a shorter "
                 "name for it.")
     edith_memory.write_memory(title, body or title)
     return "Noted."

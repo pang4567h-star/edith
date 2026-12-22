@@ -578,8 +578,8 @@ def test_spoken_summary_names_a_single_failure():
         Check(name="claude_login", status=STATUS_FAIL, message="Claude Code is not logged in."),
     ]
     summary = preflight.spoken_summary(checks)
-    assert "One thing needs attention" in summary
-    assert "isn't logged in" in summary
+    assert "확인할 게 하나 있어요" in summary
+    assert "로그인 안 됨" in summary
     assert "claude_cli" not in summary  # only the failing check is named
 
 
@@ -587,7 +587,7 @@ def test_spoken_summary_says_screen_recording_in_words_a_person_would_use():
     checks = [Check(name="screen_recording", status=STATUS_FAIL,
                     message="EDITH has not been granted Screen Recording.")]
     summary = preflight.spoken_summary(checks)
-    assert "Screen Recording permission" in summary
+    assert "화면 기록 권한" in summary
     assert "screen_recording" not in summary
 
 
@@ -598,8 +598,8 @@ def test_spoken_summary_names_two_failures_and_matches_the_example():
     ]
     summary = preflight.spoken_summary(checks)
     assert summary == (
-        "Two things need attention, sir: Claude Code isn't logged in, "
-        "and I have no Fish Audio key."
+        "확인할 게 두 가지 있어요: Claude Code 로그인 안 됨, "
+        "Fish Audio 키 없음."
     )
 
 
@@ -613,17 +613,17 @@ def test_spoken_summary_names_only_the_failures_among_a_mix():
         Check(name="anthropic_key_leftover", status=STATUS_WARN, message="ANTHROPIC_API_KEY set"),
     ]
     summary = preflight.spoken_summary(checks)
-    assert summary.startswith("3 things need attention, sir:")
-    assert "Accessibility permission" in summary
-    assert "cross-session steering" in summary
-    assert "leftover Anthropic API key" in summary
+    assert summary.startswith("확인할 게 3가지 있어요:")
+    assert "손쉬운 사용 권한" in summary
+    assert "세션 간 조종" in summary
+    assert "남은 Anthropic API 키" in summary
 
 
 def test_spoken_summary_warn_counts_as_something_wrong():
     checks = [Check(name="cross_session_inbound", status=STATUS_WARN, message="crossSessionInbound is not set")]
     summary = preflight.spoken_summary(checks)
     assert summary != ""
-    assert "One thing needs attention" in summary
+    assert "확인할 게 하나 있어요" in summary
 
 
 def test_the_macos_permissions_are_not_asked_about_on_windows(monkeypatch):

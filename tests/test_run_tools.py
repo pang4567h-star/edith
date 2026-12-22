@@ -76,7 +76,7 @@ def _speakable(text):
 def test_status_with_no_argument_and_nothing_running(wired):
     server, _store = wired
     out = _speakable(server.tool_run_status({}))
-    assert out == "Nothing is running just now, sir."
+    assert out == "Nothing is running just now."
 
 
 def test_status_with_no_argument_mentions_the_last_thing_that_ended(wired):
@@ -243,7 +243,7 @@ async def test_cancel_stops_a_running_run(wired, monkeypatch):
     out = _speakable(await server.tool_cancel_run({"run": "chitauri"}))
 
     assert ex.cancelled == [run_id]
-    assert out == "Stopped the work in chitauri, sir."
+    assert out == "Stopped the work in chitauri."
 
 
 @pytest.mark.asyncio

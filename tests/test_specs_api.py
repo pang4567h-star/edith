@@ -355,7 +355,7 @@ def test_approve_document_refuses_a_path_it_cannot_contain(wired):
     server, root, _ = wired
     said = server.tool_approve_document({"project": "claude-browser",
                                          "path": "../../../etc/passwd"})
-    assert "sir" in said.lower()
+    assert "recorded nothing" in said.lower()
     assert not (root / specs.APPROVAL_DIR).exists()
 
 

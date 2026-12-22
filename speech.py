@@ -1187,7 +1187,7 @@ class SpeechScheduler:
                 self._tts_failures += 1
                 if self._tts_failures == 3:      # the third in a row: warn after it
                     chunk.notice = True
-                    await self._send({"type": "text", "text": "My voice is failing, sir."}, u)
+                    await self._send({"type": "text", "text": "목소리 출력에 문제가 생겼어요."}, u)
                 progressed = True
                 continue
             self._tts_failures = 0

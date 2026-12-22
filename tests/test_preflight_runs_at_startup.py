@@ -40,7 +40,7 @@ async def test_a_failing_check_is_spoken(monkeypatch):
     await server._run_preflight()
 
     assert sp.said, "a failed preflight check must be spoken, not only logged"
-    assert "logged in" in sp.said[0].lower()
+    assert "로그인 안 됨" in sp.said[0].lower()
 
 
 @pytest.mark.asyncio

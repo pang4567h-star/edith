@@ -124,8 +124,8 @@ def test_it_is_idempotent(settings):
 def test_the_caveat_is_added_when_approval_will_be_needed(wired):
     server, _settings = wired
     caveat = server._inbound_caveat()
-    assert "approve" in caveat
-    assert "say the word" in caveat.lower()
+    assert "승인" in caveat
+    assert "말씀만 하시면" in caveat
 
 
 def test_there_is_no_caveat_when_messages_land_straight_in(wired):
@@ -199,7 +199,7 @@ async def test_delivery_is_never_asserted(wired, monkeypatch):
     """Bytes leaving is not a message landing, so he no longer says it did."""
     server, _settings = wired
     said = await _perform_one(server, monkeypatch)
-    assert said.startswith("Passed to chitauri, sir.")
+    assert said.startswith("chitauri 세션에 전했어요.")
     assert "Sent" not in said
 
 
@@ -208,7 +208,7 @@ async def test_the_spoken_outcome_warns_that_it_needs_approving(wired,
                                                                 monkeypatch):
     server, _settings = wired
     said = await _perform_one(server, monkeypatch)
-    assert "approve" in said
+    assert "승인" in said
 
 
 @pytest.mark.asyncio
@@ -216,7 +216,7 @@ async def test_with_the_setting_on_there_is_no_warning(wired, monkeypatch):
     server, settings = wired
     _write(settings, {"crossSessionInbound": "accept"})
     said = await _perform_one(server, monkeypatch)
-    assert said == "Passed to chitauri, sir."
+    assert said == "chitauri 세션에 전했어요."
 
 
 # --- the tool -------------------------------------------------------------
@@ -236,7 +236,7 @@ async def test_the_tool_writes_it_and_says_so(wired):
     server, settings = wired
     out = await server.tool_enable_session_inbox({})
     assert json.loads(settings.read_text())["crossSessionInbound"] == "accept"
-    assert "Done, sir" in out
+    assert out.startswith("Done")
 
 
 @pytest.mark.asyncio

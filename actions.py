@@ -127,7 +127,7 @@ async def open_terminal(command: str = "") -> dict:
         await _mark_terminal_as_edith()
     return {
         "success": success,
-        "confirmation": "Terminal is open, sir." if success else "I had trouble opening Terminal, sir.",
+        "confirmation": "터미널을 열었어요." if success else "터미널을 여는 데 문제가 있었어요.",
     }
 
 
@@ -176,7 +176,7 @@ async def open_browser(url: str, browser: str = "chrome") -> dict:
         log.error(f"open_browser ({app_name}) failed: {stderr.decode()}")
     return {
         "success": success,
-        "confirmation": f"Pulled that up in {app_name}, sir." if success else f"{app_name} ran into a problem, sir.",
+        "confirmation": f"{app_name}에서 열었어요." if success else f"{app_name}에 문제가 생겼어요.",
     }
 
 
@@ -260,9 +260,9 @@ async def open_in_editor(path: str) -> dict:
         except OSError as e:
             log.error(f"open_in_editor could not launch: {e}")
             return {"success": False, "editor": editor,
-                    "confirmation": "I couldn't open an editor, sir."}
+                    "confirmation": "편집기를 열 수 없었어요."}
         return {"success": True, "editor": editor,
-                "confirmation": f"Opened that in {editor}, sir."}
+                "confirmation": f"{editor}에서 열었어요."}
     if argv is None:
         argv = ["open", str(path)]
         editor = "your editor"
@@ -278,15 +278,15 @@ async def open_in_editor(path: str) -> dict:
     except OSError as e:
         log.error(f"open_in_editor could not launch: {e}")
         return {"success": False, "editor": editor,
-                "confirmation": "I couldn't open an editor, sir."}
+                "confirmation": "편집기를 열 수 없었어요."}
 
     if not success:
         log.error(f"open_in_editor failed: {stderr.decode(errors='replace')}")
     return {
         "success": success,
         "editor": editor,
-        "confirmation": f"Opened that in {editor}, sir." if success
-        else f"{editor} wouldn't open that, sir.",
+        "confirmation": f"{editor}에서 열었어요." if success
+        else f"{editor}에서 그 파일이 열리지 않았어요.",
     }
 
 
@@ -299,7 +299,7 @@ async def open_in_editor(path: str) -> dict:
 def _open_console_windows(path: str, command: str = "") -> dict:
     if not os.path.isdir(path):
         return {"success": False,
-                "confirmation": "That folder isn't there any more, sir."}
+                "confirmation": "그 폴더가 더 이상 없어요."}
     argv = ["cmd.exe", "/k", command] if command else ["cmd.exe"]
     try:
         subprocess.Popen(argv, cwd=path,
@@ -308,8 +308,8 @@ def _open_console_windows(path: str, command: str = "") -> dict:
     except OSError as e:
         log.error(f"open_terminal failed: {e}")
         return {"success": False,
-                "confirmation": "I had trouble opening a terminal, sir."}
-    return {"success": True, "confirmation": "Terminal is open, sir."}
+                "confirmation": "터미널을 여는 데 문제가 있었어요."}
+    return {"success": True, "confirmation": "터미널을 열었어요."}
 
 
 def _windows_browser(name: str) -> tuple[str, str] | None:
@@ -342,20 +342,20 @@ def _open_browser_windows(url: str, browser: str) -> dict:
     # http(s)/file URL is passed through.
     if not _URL_SCHEMES.match(url or ""):
         return {"success": False,
-                "confirmation": "That isn't an address I can open, sir."}
+                "confirmation": "열 수 있는 주소가 아니에요."}
     found = _windows_browser(browser)
     if found is None:
         return {"success": False,
-                "confirmation": "I can't find a browser to open that in, sir."}
+                "confirmation": "그걸 열 브라우저를 찾을 수 없어요."}
     app_name, exe = found
     try:
         subprocess.Popen([exe, url], close_fds=True)
     except OSError as e:
         log.error(f"open_browser ({app_name}) failed: {e}")
         return {"success": False,
-                "confirmation": f"{app_name} ran into a problem, sir."}
+                "confirmation": f"{app_name}에 문제가 생겼어요."}
     return {"success": True,
-            "confirmation": f"Pulled that up in {app_name}, sir."}
+            "confirmation": f"{app_name}에서 열었어요."}
 
 
 def _generate_project_name(prompt: str) -> str:

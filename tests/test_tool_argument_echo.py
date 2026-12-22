@@ -874,7 +874,7 @@ def test_an_ordinary_argument_is_still_said(server):
     assert _run(server.tool_project_note({"project": "hammer", "text": "a note"})) \
         == "Noted against hammer."
     out = _run(server.tool_search_repo({"project": "chitauri", "query": "haystack"}))
-    assert out == "Nothing matching that in chitauri, sir."
+    assert out == "Nothing matching that in chitauri."
     out = _run(server.tool_open_in_editor({"project": "chitauri", "path": "gone.py"}))
     assert out.startswith("There's no gone.py in chitauri"), out
     server.run_store.create_run("do a thing", "chitauri", "/tmp/chitauri", "voice")

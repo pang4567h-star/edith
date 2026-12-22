@@ -52,11 +52,11 @@ async def test_an_announcement_says_when_you_must_act_yourself(wired, monkeypatc
     await server._announce_needs_you(_event())
     text = speech.calls[0][0].lower()
 
-    assert "permission" in text
+    assert "권한" in text
     # needs_a_human_hand=True in the fixture: the line must actually say the
     # user has to act themselves, not just name the reason. Checking only
     # "permission" would still pass with that clause deleted entirely.
-    assert "keystroke" in text or "yourself" in text
+    assert "직접" in text
 
 
 @pytest.mark.asyncio
@@ -129,7 +129,7 @@ async def test_a_single_completion_names_no_count(wired, monkeypatch):
 
     await server._announce_batch()
 
-    assert speech.calls[0][0] == "chitauri has finished, sir."
+    assert speech.calls[0][0] == "chitauri 대화가 끝났어요."
 
 
 @pytest.mark.asyncio
@@ -143,7 +143,7 @@ async def test_two_completions_spell_the_count_and_name_the_noun(wired, monkeypa
     await server._announce_batch()
 
     assert (speech.calls[0][0]
-            == "Two conversations have finished, sir: chitauri and hammer.")
+            == "대화 2개가 끝났어요: chitauri, hammer.")
 
 
 @pytest.mark.asyncio
@@ -156,8 +156,8 @@ async def test_three_completions_are_all_named(wired, monkeypatch):
 
     await server._announce_batch()
 
-    assert (speech.calls[0][0] == "Three conversations have finished, sir: "
-            "chitauri, hammer and mercer.")
+    assert (speech.calls[0][0] == "대화 3개가 끝났어요: "
+            "chitauri, hammer, mercer.")
 
 
 @pytest.mark.asyncio
@@ -170,8 +170,8 @@ async def test_four_completions_cap_at_three_names_plus_one_other(wired, monkeyp
 
     await server._announce_batch()
 
-    assert (speech.calls[0][0] == "Four conversations have finished, sir: "
-            "chitauri, hammer and mercer, and one other.")
+    assert (speech.calls[0][0] == "대화 4개가 끝났어요: "
+            "chitauri, hammer, mercer 외 1개.")
     assert "delta" not in speech.calls[0][0], \
         "the fourth name must be summarised, not spoken"
 
@@ -186,8 +186,8 @@ async def test_five_completions_cap_at_three_names_plus_two_others(wired, monkey
 
     await server._announce_batch()
 
-    assert (speech.calls[0][0] == "Five conversations have finished, sir: "
-            "chitauri, hammer and mercer, and two others.")
+    assert (speech.calls[0][0] == "대화 5개가 끝났어요: "
+            "chitauri, hammer, mercer 외 2개.")
 
 
 @pytest.mark.asyncio
@@ -200,8 +200,8 @@ async def test_ten_completions_use_a_numeral_but_keep_the_noun(wired, monkeypatc
 
     await server._announce_batch()
 
-    assert (speech.calls[0][0] == "10 conversations have finished, sir: "
-            "chitauri, hammer and mercer, and seven others.")
+    assert (speech.calls[0][0] == "대화 10개가 끝났어요: "
+            "chitauri, hammer, mercer 외 7개.")
 
 
 @pytest.mark.asyncio

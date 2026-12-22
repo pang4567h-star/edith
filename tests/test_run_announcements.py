@@ -135,7 +135,7 @@ async def test_a_success_says_the_project_and_that_it_worked(wired, monkeypatch)
     server._on_run_event(_finished(project="chitauri"))
     await _drain(server)
 
-    assert speech.calls[0][0] == "The work in chitauri is done, sir."
+    assert speech.calls[0][0] == "chitauri 작업이 끝났어요."
 
 
 @pytest.mark.asyncio
@@ -148,7 +148,7 @@ async def test_a_failure_interrupts_and_says_it_failed(wired, monkeypatch):
     await _drain(server)
 
     text, priority = speech.calls[0]
-    assert "chitauri" in text and "failed" in text
+    assert "chitauri" in text and "실패" in text
     assert priority == server.Priority.URGENT, (
         "a failure the user could be fixing must not wait for a pause")
 
@@ -162,7 +162,7 @@ async def test_a_timeout_is_announced_as_running_out_of_time(wired, monkeypatch)
     server._on_run_event(_finished(status="timed_out"))
     await _drain(server)
 
-    assert "ran out of time" in speech.calls[0][0]
+    assert "시간 초과" in speech.calls[0][0]
     assert speech.calls[0][1] == server.Priority.URGENT
 
 
@@ -211,8 +211,8 @@ async def test_a_run_and_a_conversation_share_one_utterance(wired, monkeypatch):
 
     assert len(speech.calls) == 1
     text = speech.calls[0][0]
-    assert "hammer has finished" in text
-    assert "The work in chitauri is done" in text
+    assert "hammer 대화가 끝났어요" in text
+    assert "chitauri 작업이 끝났어요" in text
 
 
 @pytest.mark.asyncio
@@ -226,7 +226,7 @@ async def test_many_completions_cap_at_three_names(wired, monkeypatch):
     await server._announce_batch()
 
     text = speech.calls[0][0]
-    assert "two others" in text
+    assert "외 2개" in text
 
 
 @pytest.mark.asyncio

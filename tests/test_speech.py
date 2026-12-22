@@ -650,7 +650,7 @@ async def test_three_synth_failures_report_once(h):
     u = await s.say("One. Two. Three. Four.")
     await asyncio.sleep(0.2)
     await h.ack_all(rounds=3)
-    assert h.msgs.count({"type": "text", "text": "My voice is failing, sir."}) == 1
+    assert h.msgs.count({"type": "text", "text": "목소리 출력에 문제가 생겼어요."}) == 1
     assert u.done
 
 
@@ -755,7 +755,7 @@ async def test_voice_failing_notice_arrives_in_order(h):
     await asyncio.sleep(0.2)
     await h.ack_all(rounds=3)
     texts = [m.get("text") for m in h.msgs if m["type"] in ("text", "audio")]
-    assert texts == ["One.", "Two.", "Three.", "My voice is failing, sir.", "Four."]
+    assert texts == ["One.", "Two.", "Three.", "목소리 출력에 문제가 생겼어요.", "Four."]
 
 
 @pytest.mark.asyncio

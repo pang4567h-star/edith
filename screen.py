@@ -189,7 +189,7 @@ def screen_recording_granted() -> bool | None:
 
 
 _NO_PERMISSION = (
-    "I've not been granted Screen Recording, sir, so I can't see your screen")
+    "화면 기록 권한이 없어서 화면을 볼 수 없어요")
 
 
 # ── PNG and BMP, read with nothing but the standard library ────────────────
@@ -313,12 +313,12 @@ async def capture_screen(display: int | None = None) -> Shot:
                                    timeout=CAPTURE_TIMEOUT_SEC)
         if rc != 0 or not shot_path.exists():
             log.warning(f"screencapture failed: {err.strip()[:200]}")
-            raise ScreenError("I couldn't get a picture of your screen, sir")
+            raise ScreenError("화면을 캡처하지 못했어요")
 
         png = shot_path.read_bytes()
         size = _png_size(png)
         if size is None:
-            raise ScreenError("I couldn't get a picture of your screen, sir")
+            raise ScreenError("화면을 캡처하지 못했어요")
 
         if max(size) > SHOT_MAX_EDGE:
             small_path = workdir / "small.png"
@@ -332,16 +332,16 @@ async def capture_screen(display: int | None = None) -> Shot:
                 # Deliberately NOT sending the full-size one instead: a
                 # 3024-wide capture is thousands of tokens off one turn.
                 raise ScreenError(
-                    "I couldn't get your screen down to a sensible size, sir")
+                    "화면 이미지를 적당한 크기로 줄이지 못했어요")
             shot_path, png, size = small_path, small, small_size
 
         if len(png) > MAX_SHOT_BYTES:
-            raise ScreenError("that picture came out far too large to send, sir")
+            raise ScreenError("캡처한 이미지가 너무 커서 보낼 수 없어요")
 
         if await _frame_is_blank(shot_path, workdir):
             raise ScreenError(
-                "your screen came back blank, sir — which usually means Screen "
-                "Recording isn't granted rather than that there's nothing there")
+                "화면이 비어 있어요. 보통은 화면에 아무것도 없어서가 아니라 "
+                "화면 기록 권한이 없어서 그래요")
 
         return Shot(png=png, width=size[0], height=size[1])
     finally:
@@ -409,10 +409,10 @@ async def list_windows() -> list[Window]:
         combined = f"{stdout}\n{stderr}".lower()
         if any(m in combined for m in _ACCESSIBILITY_MARKERS):
             raise ScreenError(
-                "I've not been granted Accessibility, sir, so I can't read "
-                "your window titles")
+                "손쉬운 사용 권한이 없어서 "
+                "창 제목을 읽을 수 없어요")
         log.warning(f"list_windows failed: {stderr.strip()[:200]}")
-        raise ScreenError("I couldn't read what's open, sir")
+        raise ScreenError("무엇이 열려 있는지 읽지 못했어요")
 
     windows: list[Window] = []
     for line in stdout.splitlines():

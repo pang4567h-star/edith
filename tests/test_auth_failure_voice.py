@@ -55,7 +55,7 @@ async def test_auth_failure_speaks_the_login_remedy(wired, monkeypatch):
     assert speech.calls
     text, priority = speech.calls[0]
     assert "claude" in text.lower()
-    assert "log in" in text.lower()
+    assert "로그인" in text
     assert priority == server.Priority.URGENT
     assert ".py" not in text and "/" not in text   # no file path or stack trace read aloud
 
@@ -70,7 +70,7 @@ async def test_non_auth_failure_keeps_the_generic_line(wired, monkeypatch):
 
     assert speech.calls
     text, priority = speech.calls[0]
-    assert text == "My language systems are down, sir. Check the server log."
+    assert text == "언어 시스템이 멈췄어요. 서버 로그를 확인해 주세요."
     assert priority == server.Priority.URGENT
 
 
@@ -129,7 +129,7 @@ async def test_handle_utterance_speaks_login_remedy_on_auth_failure(wired, monke
 
     assert speech.calls
     text, priority = speech.calls[0]
-    assert "claude" in text.lower() and "log in" in text.lower()
+    assert "claude" in text.lower() and "로그인" in text
 
 
 @pytest.mark.asyncio
@@ -144,7 +144,7 @@ async def test_handle_utterance_keeps_generic_line_on_non_auth_failure(wired, mo
 
     assert speech.calls
     text, _ = speech.calls[0]
-    assert text == "My language systems are down, sir."
+    assert text == "언어 시스템이 멈췄어요."
 
 
 @pytest.mark.asyncio

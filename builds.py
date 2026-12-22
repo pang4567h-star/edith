@@ -473,13 +473,13 @@ def command_problem(command: str, project_path: str) -> str | None:
     """
     text = (command or "").strip()
     if not text:
-        return "There was nothing to run."
+        return "실행할 명령이 없었어요."
     if len(text) > COMMAND_MAX_CHARS:
-        return ("That command is too long to read back to you, sir — give me "
-                "the short one the project actually starts with.")
+        return ("그 명령은 너무 길어서 읽어 드릴 수 없어요. "
+                "프로젝트를 실제로 시작하는 짧은 명령을 알려 주세요.")
     if not _COMMAND_ALLOWED.fullmatch(text):
-        return ("I'll only run a single plain command, sir — no pipes, no "
-                "semicolons, nothing chained together.")
+        return ("단순한 명령 하나만 실행해요. 파이프나 "
+                "세미콜론으로 이어 붙인 명령은 안 돼요.")
 
     token = _first_token(text)
     if token in _LAUNCHERS:
@@ -496,11 +496,11 @@ def command_problem(command: str, project_path: str) -> str | None:
                 return None
         except OSError:
             pass
-        return (f"There's no {token} in that project, sir, so I've run "
-                f"nothing.")
+        return (f"그 프로젝트에 {token}이(가) 없어서 "
+                f"아무것도 실행하지 않았어요.")
 
-    return (f"I don't start things with {token}, sir — I'll run the command "
-            f"the project documents, and nothing else.")
+    return (f"{token}(으)로는 실행하지 않아요. 프로젝트 문서에 적힌 "
+            f"명령만 실행할게요.")
 
 
 def _package_scripts(project_path: str) -> set[str]:
