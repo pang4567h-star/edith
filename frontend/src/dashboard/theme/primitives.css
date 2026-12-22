@@ -1,5 +1,5 @@
 /* ===========================================================================
-   JARVIS DASHBOARD — PRIMITIVES
+   EDITH DASHBOARD — PRIMITIVES
    ---------------------------------------------------------------------------
    The vocabulary every view is built from. Each primitive documents what it
    is for and the markup it expects. TS builders for all of them live in
@@ -278,7 +278,7 @@
    Markup:   <div class="row">
                <span class="row-lead">…dot…</span>          col 1, optional
                <span class="row-main">
-                 <span class="row-title">jarvis</span>
+                 <span class="row-title">edith</span>
                  <span class="row-sub">wire up the gauge</span>
                </span>
                <span class="row-trail">                     col 3, right-aligned

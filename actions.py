@@ -1,5 +1,5 @@
 """
-JARVIS Action Executor — AppleScript-based system actions.
+EDITH Action Executor — AppleScript-based system actions.
 
 Execute actions IMMEDIATELY, before generating any LLM response.
 Each function returns {"success": bool, "confirmation": str}.
@@ -15,12 +15,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-log = logging.getLogger("jarvis.actions")
+log = logging.getLogger("edith.actions")
 
-async def _mark_terminal_as_jarvis(revert_after: float = 5.0):
+async def _mark_terminal_as_edith(revert_after: float = 5.0):
     """Temporarily set the front Terminal window to Ocean theme, then revert.
 
-    Shows the user JARVIS is active in that terminal. Reverts after revert_after seconds.
+    Shows the user EDITH is active in that terminal. Reverts after revert_after seconds.
     """
     # Save the current profile, switch to Ocean, then revert
     script_save = (
@@ -99,7 +99,7 @@ async def open_terminal_at(path: str, command: str = "") -> dict:
 
 
 async def open_terminal(command: str = "") -> dict:
-    """Open Terminal.app and optionally run a command. Marks it blue for JARVIS."""
+    """Open Terminal.app and optionally run a command. Marks it blue for EDITH."""
     if command:
         escaped = applescript_escape(command)
         script = (
@@ -124,7 +124,7 @@ async def open_terminal(command: str = "") -> dict:
     if not success:
         log.error(f"open_terminal failed: {stderr.decode()}")
     else:
-        await _mark_terminal_as_jarvis()
+        await _mark_terminal_as_edith()
     return {
         "success": success,
         "confirmation": "Terminal is open, sir." if success else "I had trouble opening Terminal, sir.",
@@ -383,4 +383,4 @@ def _generate_project_name(prompt: str) -> str:
             "on", "desktop", "that", "application", "app", "full", "stack", "simple",
             "web", "page", "site", "named"}
     meaningful = [w for w in words if w not in skip and len(w) > 2][:4]
-    return "-".join(meaningful) if meaningful else "jarvis-project"
+    return "-".join(meaningful) if meaningful else "edith-project"

@@ -25,10 +25,10 @@ Three honesty rules this module exists to uphold (see CLAUDE.md):
   2. A project's directory can be gone by the time someone clicks it —
      `directory_exists` says so plainly rather than a detail pane rendering
      empty as though the project were merely quiet.
-  3. JARVIS's own spawned runs are not the user's conversations. This module
+  3. EDITH's own spawned runs are not the user's conversations. This module
      takes `sessions` as an argument rather than reading the roster itself,
      so the caller supplies `server._snapshot_or_empty()` — which already
-     filters JARVIS's own run sessions out — not the raw snapshot.
+     filters EDITH's own run sessions out — not the raw snapshot.
 """
 
 from __future__ import annotations

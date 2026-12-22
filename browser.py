@@ -1,5 +1,5 @@
 """
-JARVIS Browser — Playwright-based web browsing capabilities.
+EDITH Browser — Playwright-based web browsing capabilities.
 
 Provides search, page visits, screenshots, and multi-step research.
 Runs headless Chromium with realistic user agent to avoid blocking.
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Optional
 
-log = logging.getLogger("jarvis.browser")
+log = logging.getLogger("edith.browser")
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -61,8 +61,8 @@ class ResearchResult:
 # Browser Manager
 # ---------------------------------------------------------------------------
 
-class JarvisBrowser:
-    """Playwright-based web browsing for JARVIS."""
+class EdithBrowser:
+    """Playwright-based web browsing for EDITH."""
 
     def __init__(self):
         self._pw = None
@@ -77,7 +77,7 @@ class JarvisBrowser:
         from playwright.async_api import async_playwright
 
         self._pw = await async_playwright().start()
-        # Launch VISIBLE browser so user can watch JARVIS browse
+        # Launch VISIBLE browser so user can watch EDITH browse
         self._browser = await self._pw.chromium.launch(headless=False)
         self._context = await self._browser.new_context(
             user_agent=USER_AGENT,
@@ -203,7 +203,7 @@ class JarvisBrowser:
             await page.wait_for_timeout(1000)  # let rendering settle
 
             if not path:
-                tmp = tempfile.mktemp(suffix=".png", prefix="jarvis_screenshot_")
+                tmp = tempfile.mktemp(suffix=".png", prefix="edith_screenshot_")
                 path = tmp
 
             await page.screenshot(path=path, full_page=True)
@@ -264,7 +264,7 @@ class JarvisBrowser:
 
 
 # ---------------------------------------------------------------------------
-# Looking at a page for JARVIS himself
+# Looking at a page for EDITH himself
 # ---------------------------------------------------------------------------
 #
 # The user, twice: "when I tell you to open a website it'd be great if we
@@ -272,27 +272,27 @@ class JarvisBrowser:
 # actually seeing visually and/or you get a really quick data back of the
 # content that's on the page so you can read it very quick."
 #
-# HEADLESS, deliberately, and unlike `JarvisBrowser` above.
+# HEADLESS, deliberately, and unlike `EdithBrowser` above.
 #
-# `JarvisBrowser` launches `headless=False` on purpose: it is the "watch me
+# `EdithBrowser` launches `headless=False` on purpose: it is the "watch me
 # browse" path, where a visible window IS the feature, and it keeps its pages
 # open afterwards so the user can look at them. These two functions are the
 # opposite job. They exist so the BRAIN can read or see a page in the middle
 # of a spoken turn — for itself, not for the user. Showing the user a page is
 # already `open_in_browser`, which uses their own real browser with their own
 # logins and extensions. A second, visible, cookie-less Chromium popping up
-# and stealing focus every time JARVIS glanced at a URL would be a bug, not a
+# and stealing focus every time EDITH glanced at a URL would be a bug, not a
 # feature: this project treats taking the user's focus as something only an
 # ACTING tool may do, and reading is not acting.
 #
 # One throwaway browser per call, always closed. No shared state with
-# `JarvisBrowser`, so a glance can never leave a window behind, and can never
+# `EdithBrowser`, so a glance can never leave a window behind, and can never
 # inherit a half-dead context from a research run an hour ago.
 
-# Every one of these must finish WELL inside `jarvis_mcp.TIMEOUT_SEC` (20s).
+# Every one of these must finish WELL inside `edith_mcp.TIMEOUT_SEC` (20s).
 # A handler that outlives that tells the brain the server is unreachable
 # while the work carries on regardless — the exact lie documented at the top
-# of jarvis_mcp.py. Launch (~0.5s) + navigate (<=12s) + capture (~1s) leaves
+# of edith_mcp.py. Launch (~0.5s) + navigate (<=12s) + capture (~1s) leaves
 # real headroom, and the caller puts its own hard deadline on top of this.
 LOOK_TIMEOUT_MS = 12_000
 
@@ -313,7 +313,7 @@ MAX_SHOT_BYTES = 4_000_000
 
 
 class PageError(Exception):
-    """A page JARVIS could not read or see. The message is speakable."""
+    """A page EDITH could not read or see. The message is speakable."""
 
 
 @dataclass
@@ -370,7 +370,7 @@ class _Headless:
 
     `async with _Headless() as page:` — every exit path, exception included,
     shuts the browser and stops Playwright. A leaked Chromium here would
-    outlive JARVIS himself.
+    outlive EDITH himself.
     """
 
     def __init__(self):

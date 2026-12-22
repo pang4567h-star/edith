@@ -46,7 +46,7 @@ def _one_shot_inbox(name, record):
         return name, srv.close
 
     import _winapi
-    path = f"{session_steer.PIPE_PREFIX}jarvis-test-{uuid.uuid4().hex}-{name}"
+    path = f"{session_steer.PIPE_PREFIX}edith-test-{uuid.uuid4().hex}-{name}"
     handle = _winapi.CreateNamedPipe(
         path, _winapi.PIPE_ACCESS_INBOUND, _winapi.PIPE_WAIT,   # byte mode, blocking
         1, 65536, 65536, 0, _winapi.NULL)
@@ -149,7 +149,7 @@ def test_a_socket_that_refuses_the_connection_is_not_live(tmp_path, monkeypatch)
 # --- Windows: the inbox is a named pipe -------------------------------------
 
 def _missing_pipe():
-    return f"{session_steer.PIPE_PREFIX}jarvis-test-{uuid.uuid4().hex}-gone"
+    return f"{session_steer.PIPE_PREFIX}edith-test-{uuid.uuid4().hex}-gone"
 
 
 @pytest.mark.skipif(not WINDOWS, reason="named pipes are Windows-only")
@@ -216,7 +216,7 @@ def test_an_auth_token_is_sent_first_when_the_environment_has_one(fake_session, 
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     import importlib
     import server as server_module
     importlib.reload(server_module)
@@ -573,7 +573,7 @@ async def test_needs_a_human_hand_and_not_steerable_and_sent_are_each_recorded_o
 # inside the tool call is therefore queued behind the very turn that is
 # blocked waiting for the call to return — a deadlock broken only by the MCP
 # child's 20s timeout, after which the brain is told the server is
-# unreachable and the server sends the message anyway. JARVIS announced a
+# unreachable and the server sends the message anyway. EDITH announced a
 # failure and then did it: the read-back-then-cancel gate defeated entirely.
 #
 # Neither FakeSpeech (which returns instantly from everything) nor the

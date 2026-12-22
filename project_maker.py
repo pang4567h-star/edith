@@ -26,9 +26,9 @@ import re
 import shutil
 from pathlib import Path
 
-log = logging.getLogger("jarvis.project_maker")
+log = logging.getLogger("edith.project_maker")
 
-# Where new projects go. `~/Projects` by default; JARVIS_PROJECTS_DIR moves it
+# Where new projects go. `~/Projects` by default; EDITH_PROJECTS_DIR moves it
 # (the test suite points it at a tmp_path so nothing is ever created in the
 # user's real tree).
 DEFAULT_ROOT = "~/Projects"
@@ -61,7 +61,7 @@ class BadName(ValueError):
 
 
 def projects_root() -> Path:
-    raw = os.getenv("JARVIS_PROJECTS_DIR") or DEFAULT_ROOT
+    raw = os.getenv("EDITH_PROJECTS_DIR") or DEFAULT_ROOT
     return Path(raw).expanduser()
 
 
@@ -135,7 +135,7 @@ def target_for(name: str, root: Path) -> Path:
 
 
 def _readme(name: str, description: str) -> str:
-    body = description.strip() or f"{name} — created by JARVIS."
+    body = description.strip() or f"{name} — created by EDITH."
     return f"# {name}\n\n{body}\n"
 
 

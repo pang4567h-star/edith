@@ -47,7 +47,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-log = logging.getLogger("jarvis.dialog")
+log = logging.getLogger("edith.dialog")
 
 # --- outcomes ---------------------------------------------------------------
 SENT = "sent"

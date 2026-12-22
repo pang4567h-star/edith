@@ -304,7 +304,7 @@ async def main() -> None:
     if not args.frames_only and not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg not on PATH")
 
-    tmp = args.frames_dir or pathlib.Path(tempfile.mkdtemp(prefix="jarvis-walkthrough-"))
+    tmp = args.frames_dir or pathlib.Path(tempfile.mkdtemp(prefix="edith-walkthrough-"))
     tmp.mkdir(parents=True, exist_ok=True)
     print(f"frames -> {tmp}")
 

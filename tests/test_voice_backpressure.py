@@ -1,11 +1,11 @@
-"""One client that stops reading must not close JARVIS's mouth.
+"""One client that stops reading must not close EDITH's mouth.
 
 `_voice_emit` and `_broadcast_session_event` used to `await ws.send_json`
 once per client, in a loop, with no timeout and no queue — and the speech
 scheduler holds `_emit_lock` across that call. So a single socket that
 connected and never read its side of the connection stalled every utterance
 for every listener: TCP backpressure fills the kernel buffer, the send never
-returns, and JARVIS simply stops talking. A dashboard left open on a sleeping
+returns, and EDITH simply stops talking. A dashboard left open on a sleeping
 laptop is enough.
 
 /ws/runs already had the answer — a bounded per-client queue that drops its
@@ -29,7 +29,7 @@ DEADLINE = 2.0
 
 @pytest.fixture
 def srv(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store

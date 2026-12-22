@@ -1,20 +1,20 @@
-// JARVIS desktop app: the voice page in its own window, no browser needed.
+// EDITH desktop app: the voice page in its own window, no browser needed.
 //
-// The JARVIS server (port 8340) and the page server (port 5173) are started by
-// scripts\start_jarvis.ps1, which then launches this. Speech recognition runs
+// The EDITH server (port 8340) and the page server (port 5173) are started by
+// scripts\start_edith.ps1, which then launches this. Speech recognition runs
 // on the server (Whisper), so this window only needs the microphone and the
-// speakers. Closing the window leaves JARVIS running in the background;
-// "JARVIS Stop" ends it.
+// speakers. Closing the window leaves EDITH running in the background;
+// "EDITH Stop" ends it.
 
 const { app, BrowserWindow, session, shell } = require("electron");
 const path = require("path");
 
-const URL = process.env.JARVIS_URL || "http://localhost:5173";
-const ICON = path.join(__dirname, "..", "assets", "jarvis.ico");
+const URL = process.env.EDITH_URL || "http://localhost:5173";
+const ICON = path.join(__dirname, "..", "assets", "edith.ico");
 
 // He speaks without being clicked first.
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
-app.setAppUserModelId("JARVIS.Desktop");
+app.setAppUserModelId("EDITH.Desktop");
 
 let win = null;
 
@@ -29,7 +29,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // Microphone (and nothing else) for the JARVIS page only.
+    // Microphone (and nothing else) for the EDITH page only.
     const local = (u) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u || "");
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
       cb(permission === "media" && local(details.requestingUrl || wc.getURL()));
@@ -49,7 +49,7 @@ function createWindow() {
     height: 900,
     minWidth: 640,
     minHeight: 480,
-    title: "JARVIS",
+    title: "EDITH",
     icon: ICON,
     backgroundColor: "#020507",
     autoHideMenuBar: true,

@@ -1,4 +1,4 @@
-"""What JARVIS says (and logs) when the brain has given up.
+"""What EDITH says (and logs) when the brain has given up.
 
 Before this, brain_instance.failed produced only "My language systems are
 down, sir." -- true, but useless: it names neither cause nor remedy. A real
@@ -19,8 +19,8 @@ import pytest
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import server as server_module
     importlib.reload(server_module)
     return server_module
@@ -88,7 +88,7 @@ async def test_on_brain_state_never_raises_with_no_speech(wired, monkeypatch):
 async def test_auth_failure_logs_the_remedy_at_error_level(wired, monkeypatch, caplog):
     server = wired
     monkeypatch.setattr(server, "speech", FakeSpeech())
-    with caplog.at_level("ERROR", logger="jarvis"):
+    with caplog.at_level("ERROR", logger="edith"):
         await server._on_brain_state("failed", {"failure_reason": "auth"})
     messages = [r.message for r in caplog.records if r.levelname == "ERROR"]
     assert any("claude" in m.lower() and "log in" in m.lower() for m in messages)
@@ -99,7 +99,7 @@ async def test_auth_failure_logs_the_remedy_even_with_no_speech(wired, monkeypat
     """The whole point: visible in the terminal even if TTS itself is down."""
     server = wired
     monkeypatch.setattr(server, "speech", None)
-    with caplog.at_level("ERROR", logger="jarvis"):
+    with caplog.at_level("ERROR", logger="edith"):
         await server._on_brain_state("failed", {"failure_reason": "auth"})
     messages = [r.message for r in caplog.records if r.levelname == "ERROR"]
     assert any("claude" in m.lower() and "log in" in m.lower() for m in messages)
@@ -109,7 +109,7 @@ async def test_auth_failure_logs_the_remedy_even_with_no_speech(wired, monkeypat
 async def test_non_auth_failure_does_not_log_the_auth_remedy(wired, monkeypatch, caplog):
     server = wired
     monkeypatch.setattr(server, "speech", FakeSpeech())
-    with caplog.at_level("ERROR", logger="jarvis"):
+    with caplog.at_level("ERROR", logger="edith"):
         await server._on_brain_state("failed", {})
     messages = [r.message for r in caplog.records if r.levelname == "ERROR"]
     assert not any("run `claude`" in m for m in messages)

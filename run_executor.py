@@ -22,10 +22,10 @@ from typing import Callable
 import claude_env
 import stream_parser
 
-log = logging.getLogger("jarvis.run_executor")
+log = logging.getLogger("edith.run_executor")
 
 # Same default and env var as work_mode.py and server.py.
-_SKIP_PERMISSIONS = os.getenv("JARVIS_SKIP_PERMISSIONS", "true").lower() \
+_SKIP_PERMISSIONS = os.getenv("EDITH_SKIP_PERMISSIONS", "true").lower() \
     not in ("0", "false", "no")
 
 # Same precedent as brain.py's BrainConfig.from_env: never rely on the CLI's
@@ -89,7 +89,7 @@ _EOF_EXIT_GRACE_SEC = 30.0
 # never cut short by it and a wedged one gives its permit back in half an
 # hour rather than six.
 #
-# Override with JARVIS_RUN_IDLE_SEC. As with the wall clock there is
+# Override with EDITH_RUN_IDLE_SEC. As with the wall clock there is
 # deliberately no way to ask for "no bound".
 _IDLE_OUTPUT_SEC = 30 * 60
 
@@ -112,14 +112,14 @@ _READ_POLL_SEC = 1.0
 # is the longest thing this pipeline starts) and shorter than a working day,
 # so a wedged run is reclaimed the same day it is started rather than
 # surviving until the next server restart. Override with
-# JARVIS_RUN_TIMEOUT_SEC; a caller that names its own `timeout_sec` still
+# EDITH_RUN_TIMEOUT_SEC; a caller that names its own `timeout_sec` still
 # wins. There is deliberately no way to ask for "no timeout".
 _DEFAULT_TIMEOUT_SEC = 6 * 3600
 
 # The ceiling on every bound below, whoever asks and however they ask.
 #
 # `> 0` is not "is a wall clock". `float("inf") > 0` is True, and so is
-# `1e30 > 0` — so `JARVIS_RUN_TIMEOUT_SEC=inf` was accepted and the wall
+# `1e30 > 0` — so `EDITH_RUN_TIMEOUT_SEC=inf` was accepted and the wall
 # clock these functions exist to keep was simply gone, in direct
 # contradiction of the paragraph above that says there is deliberately no way
 # to ask for one. A day is the ceiling for the same reason six hours is the
@@ -166,26 +166,26 @@ def _resolve_bound(explicit: float | None, env_var: str, default: float,
 
 
 def _resolve_default_timeout(explicit: float | None) -> float:
-    """Explicit argument, else JARVIS_RUN_TIMEOUT_SEC, else six hours.
+    """Explicit argument, else EDITH_RUN_TIMEOUT_SEC, else six hours.
 
     Never returns 0, a negative, or anything that is not finite and inside
     MAX_BOUND_SEC: an unbounded unattended process is the defect this exists
     to close, so a nonsensical override falls back to the module default
     rather than disabling the bound.
     """
-    return _resolve_bound(explicit, "JARVIS_RUN_TIMEOUT_SEC",
+    return _resolve_bound(explicit, "EDITH_RUN_TIMEOUT_SEC",
                           _DEFAULT_TIMEOUT_SEC, "a run")
 
 
 def _resolve_idle(explicit: float | None) -> float:
-    """Explicit argument, else JARVIS_RUN_IDLE_SEC, else thirty minutes.
+    """Explicit argument, else EDITH_RUN_IDLE_SEC, else thirty minutes.
 
     Same rule as _resolve_default_timeout, for the same reason: a bound that
     can be set to zero — or to infinity — is a bound an operator can
     accidentally remove, and the thing it is protecting is a permit the whole
     pipeline shares.
     """
-    return _resolve_bound(explicit, "JARVIS_RUN_IDLE_SEC",
+    return _resolve_bound(explicit, "EDITH_RUN_IDLE_SEC",
                           _IDLE_OUTPUT_SEC, "a silent run")
 
 
@@ -255,13 +255,13 @@ class RunExecutor:
         return len([t for t in self._tasks.values() if not t.done()])
 
     def _resolve_model(self, model: str | None) -> str:
-        """Explicit argument, else JARVIS_RUN_MODEL, else 'sonnet'.
+        """Explicit argument, else EDITH_RUN_MODEL, else 'sonnet'.
 
         Never returns falsy: the CLI's own default must never be relied on,
         so a --model flag is always emitted (brain.py sets this precedent
         for the voice path already).
         """
-        return model or os.getenv("JARVIS_RUN_MODEL") or _DEFAULT_MODEL
+        return model or os.getenv("EDITH_RUN_MODEL") or _DEFAULT_MODEL
 
     async def start_existing(self, run_id: str, prompt: str,
                              project_path: str,
@@ -865,7 +865,7 @@ class RunExecutor:
 
                 kind = stream_parser.event_kind(event)
                 # Capped, not stored verbatim: STREAM_LINE_LIMIT is 64 MiB
-                # and jarvis.db is permanent. See stream_parser.cap_payload —
+                # and edith.db is permanent. See stream_parser.cap_payload —
                 # it shrinks the long strings inside the event rather than
                 # the line, so the payload still parses and still carries the
                 # tool names `assess_outcome` reads.

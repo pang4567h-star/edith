@@ -33,7 +33,7 @@ class FakeBrain:
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
     monkeypatch.setenv("FISH_API_KEY", "fish-test")
     import data_paths
@@ -99,13 +99,13 @@ def test_transcript_streams_chunks_and_acks_return_to_idle(client):
         assert server.brain_instance.turns == [("hello there", "user")]
 
 
-def test_echo_of_jarvis_own_words_is_ignored(client):
+def test_echo_of_edith_own_words_is_ignored(client):
     c, server = client
     with c.websocket_connect("/ws/voice") as ws:
         ws.receive_json(); ws.receive_json()
         ws.send_json({"type": "transcript", "text": "hello there", "isFinal": True})
         seen = _drain_until(ws, lambda m: m["type"] == "audio")
-        # the microphone hears JARVIS: same words come back as a transcript
+        # the microphone hears EDITH: same words come back as a transcript
         ws.send_json({"type": "transcript", "text": "echo hello there", "isFinal": True})
         ws.send_json({"type": "interim", "text": "echo hello"})
         ws.send_json({"type": "transcript", "text": "what is the weather like", "isFinal": True})
@@ -291,7 +291,7 @@ def test_speech_audio_is_transcribed_and_handled_like_a_transcript(client, monke
 
     async def fake_transcribe(pcm):
         got["bytes"] = len(pcm)
-        return "안녕 자비스"
+        return "안녕 이디스"
 
     handled = []
 
@@ -304,13 +304,13 @@ def test_speech_audio_is_transcribed_and_handled_like_a_transcript(client, monke
         ws.receive_json(); ws.receive_json()          # config, idle
         ws.send_json({"type": "speech_audio", "data": _b64.b64encode(b"\x00\x01" * 8000).decode()})
         seen = _drain_until(ws, lambda m: m["type"] == "heard")
-        assert seen[-1]["text"] == "안녕 자비스"
+        assert seen[-1]["text"] == "안녕 이디스"
     assert got["bytes"] == 16000
     for _ in range(50):
         if handled:
             break
         time.sleep(0.02)
-    assert handled == ["안녕 자비스"]
+    assert handled == ["안녕 이디스"]
 
 
 def test_speech_audio_that_is_not_base64_is_ignored(client, monkeypatch):
@@ -330,7 +330,7 @@ def test_speech_audio_that_is_not_base64_is_ignored(client, monkeypatch):
 
 
 def test_shutdown_starts_the_stop_script_detached(client, monkeypatch):
-    """Game mode: /api/shutdown runs stop_jarvis.ps1 as an orphan (cmd /c start)."""
+    """Game mode: /api/shutdown runs stop_edith.ps1 as an orphan (cmd /c start)."""
     import subprocess as _sp
     c, server = client
     calls = []
@@ -343,11 +343,11 @@ def test_shutdown_starts_the_stop_script_detached(client, monkeypatch):
             break
         time.sleep(0.01)
     assert calls and calls[0][:3] == ["cmd.exe", "/c", "start"]
-    assert calls[0][-1].endswith("stop_jarvis.ps1")
+    assert calls[0][-1].endswith("stop_edith.ps1")
 
 
 def test_voice_shutdown_says_goodbye_then_stops_everything(client, monkeypatch):
-    """"자비스 셧다운": spoken goodbye, then the same shutdown as the button --
+    """"이디스 셧다운": spoken goodbye, then the same shutdown as the button --
     and never a brain turn."""
     c, server = client
     stopped, handled = [], []
@@ -362,7 +362,7 @@ def test_voice_shutdown_says_goodbye_then_stops_everything(client, monkeypatch):
     monkeypatch.setattr(server, "_handle_utterance", fake_handle)
     with c.websocket_connect("/ws/voice") as ws:
         ws.receive_json(); ws.receive_json()
-        ws.send_json({"type": "transcript", "isFinal": True, "text": "자비스, 셧다운."})
+        ws.send_json({"type": "transcript", "isFinal": True, "text": "이디스, 셧다운."})
         seen = _drain_until(ws, lambda m: m["type"] == "audio")
         assert seen[-1]["text"].startswith("시스템을 종료합니다")
         # Play every chunk of the goodbye, as the page would.
@@ -382,12 +382,12 @@ def test_voice_shutdown_says_goodbye_then_stops_everything(client, monkeypatch):
 
 
 @pytest.mark.parametrize("text,expected", [
-    ("자비스 셧다운", True), ("자비스 셧다운 해줘", True), ("Jarvis shutdown", True),
-    ("셧다운", False), ("자비스 셧다운이 뭐야", False), ("미국 정부 셧다운 뉴스 알려줘", False),
-    ("자비스 종료", True), ("자비스 종료해", True), ("자비스, 종료해 줘.", True),
-    ("자비스 꺼져", True), ("자비스 꺼", True), ("자비스 꺼줘", True), ("자비스야 꺼 주세요", True),
-    ("자비스 종료하지 마", False), ("자비스 불 꺼줘", False), ("자비스 프로그램 종료해", False),
-    ("자비스 꺼지지 마", False), ("종료해", False),
+    ("이디스 셧다운", True), ("이디스 셧다운 해줘", True), ("Edith shutdown", True),
+    ("셧다운", False), ("이디스 셧다운이 뭐야", False), ("미국 정부 셧다운 뉴스 알려줘", False),
+    ("이디스 종료", True), ("이디스 종료해", True), ("이디스, 종료해 줘.", True),
+    ("이디스 꺼져", True), ("이디스 꺼", True), ("이디스 꺼줘", True), ("이디스야 꺼 주세요", True),
+    ("이디스 종료하지 마", False), ("이디스 불 꺼줘", False), ("이디스 프로그램 종료해", False),
+    ("이디스 꺼지지 마", False), ("종료해", False),
 ])
 def test_only_the_whole_command_shuts_down(client, text, expected):
     _, server = client

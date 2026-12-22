@@ -10,7 +10,7 @@ Three properties are load-bearing here, and each one has a test that fails if
 it is removed:
 
 1. **The spec is written into the project before anything spawns.** It is the
-   only artifact that outlives a compaction, a replaced session or JARVIS's
+   only artifact that outlives a compaction, a replaced session or EDITH's
    own context rotation. Delete the write and `test_the_spec_is_written_into_
    the_project_before_anything_spawns` fails.
 2. **The brief hands over the whole process** — read the settled spec, plan,
@@ -326,8 +326,8 @@ def test_an_unreadable_project_is_simply_undocumented(tmp_path):
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -390,20 +390,20 @@ def test_the_new_tools_are_registered_and_gated_correctly(ready):
 
 def test_the_three_tool_sets_still_agree(ready):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _store, _ex = ready
     for name in ("start_build", "build_status", "run_command"):
-        assert f"mcp__jarvis__{name}" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+        assert f"mcp__edith__{name}" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
 
 
 def test_the_tool_descriptions_tell_the_brain_to_ask_which_model(ready):
     """The user asked for this in as many words: 'when we're building you
     should ask what model we want to run in'."""
-    import jarvis_mcp
-    specs = {t["name"]: t for t in jarvis_mcp.TOOL_SPECS}
+    import edith_mcp
+    specs = {t["name"]: t for t in edith_mcp.TOOL_SPECS}
     for name in ("start_build", "spawn_run"):
         assert "model" in specs[name]["description"].lower()
         assert "ask" in specs[name]["description"].lower()
@@ -448,7 +448,7 @@ async def test_a_watcher_turn_cannot_start_a_build_or_run_a_command(ready, monke
 async def test_the_spec_is_written_into_the_project_before_anything_spawns(
         ready, project):
     """The spec on disk is the artifact that survives a compaction, a
-    replaced session, and JARVIS's own context rotation."""
+    replaced session, and EDITH's own context rotation."""
     server, _store, ex = ready
 
     await server.tool_start_build({"project": "chitauri", "spec": SPEC,

@@ -1,9 +1,9 @@
-# start_jarvis.ps1 -- one click (or "start Jarvis") on Windows.
+# start_edith.ps1 -- one click (or "start Edith") on Windows.
 #
 # Starts the backend (server.py, port 8340) and the Vite front end (port 5173)
 # in the background unless they are already up, waits for both, then opens
-# Chrome on the voice page. Logs and PIDs go to %LOCALAPPDATA%\JARVIS\launcher;
-# stop_jarvis.ps1 stops what this started.
+# Chrome on the voice page. Logs and PIDs go to %LOCALAPPDATA%\EDITH\launcher;
+# stop_edith.ps1 stops what this started.
 #
 # Vite is pinned to 5173 (--strictPort): Chrome's microphone grant is scoped to
 # the port, and OriginGuard trusts localhost:5173, so drifting to 5174 would
@@ -13,13 +13,13 @@ param([switch]$NoBrowser)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$state = Join-Path $env:LOCALAPPDATA 'JARVIS\launcher'
+$state = Join-Path $env:LOCALAPPDATA 'EDITH\launcher'
 New-Item -ItemType Directory -Force $state | Out-Null
 $url = 'http://localhost:5173'
 
 function Show-Error([string]$text) {
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show($text, 'JARVIS', 'OK', 'Error') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show($text, 'EDITH', 'OK', 'Error') | Out-Null
     exit 1
 }
 
@@ -36,10 +36,10 @@ function Wait-Port([int]$port, [int]$seconds, $proc, [string]$log) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) {
         if (Test-Port $port) { return }
-        if ($proc -and $proc.HasExited) { Show-Error "JARVIS failed to start (port $port). See $log" }
+        if ($proc -and $proc.HasExited) { Show-Error "EDITH failed to start (port $port). See $log" }
         Start-Sleep -Milliseconds 500
     }
-    Show-Error "JARVIS did not come up on port $port within $seconds s. See $log"
+    Show-Error "EDITH did not come up on port $port within $seconds s. See $log"
 }
 
 # npm: from PATH, else the portable install in ~\tools\node.
@@ -58,7 +58,7 @@ $env:PYTHONUTF8 = '1'
 # The learning system's local model, if LM Studio is installed. Only the server
 # is started: the model loads on its first request and unloads when idle
 # (LM Studio's JIT TTL), so it holds no memory while learning has nothing to do.
-# JARVIS runs fine without it; learning just waits.
+# EDITH runs fine without it; learning just waits.
 $lms = Join-Path $HOME '.lmstudio\bin\lms.exe'
 if ((Test-Path $lms) -and -not (Test-Port 1234)) {
     try { & $lms server start --port 1234 *> (Join-Path $state 'lmstudio.log') } catch { }
@@ -84,7 +84,7 @@ if (-not (Test-Port 5173)) {
 
 if ($NoBrowser) { exit 0 }
 
-# The JARVIS desktop app (Electron, desktop\): its own window, no browser.
+# The EDITH desktop app (Electron, desktop\): its own window, no browser.
 # Speech recognition runs on the server (Whisper), so no Chrome is needed.
 $electron = Join-Path $root 'desktop\node_modules\electron\dist\electron.exe'
 if (Test-Path $electron) {
@@ -99,7 +99,7 @@ foreach ($key in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\chro
                  'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe') {
     if (-not $chrome -and (Test-Path $key)) { $chrome = (Get-ItemProperty $key).'(default)' }
 }
-# --app: its own window with no tabs or address bar, so JARVIS looks and
+# --app: its own window with no tabs or address bar, so EDITH looks and
 # behaves like a program (own taskbar entry, Alt+Tab). Still Chrome under the
 # hood, because the microphone needs Chrome's Web Speech API.
 if ($chrome -and (Test-Path $chrome)) {

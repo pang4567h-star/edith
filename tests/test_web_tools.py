@@ -1,15 +1,15 @@
 """Finding things on the web, and the gate a poisoned page must not walk through.
 
-The user, to JARVIS: "can you search that open SEO GitHub and read it yourself
-so you can see what the license says" — and JARVIS had no way to find a URL he
+The user, to EDITH: "can you search that open SEO GitHub and read it yourself
+so you can see what the license says" — and EDITH had no way to find a URL he
 did not already have. `WebSearch` and `WebFetch` are the CLI's own tools and
 work inside the brain's exact flag set, so the capability is one line of
 allowlist.
 
 The cost of that line is the whole of this file. Everything those two tools
 return is written by whoever owns the page, and it lands in the brain's context
-with NO `_wrap_untrusted` around it — the CLI puts it there, not JARVIS, so
-the wrapper JARVIS uses for `read_page` cannot reach it. The brain holds tools
+with NO `_wrap_untrusted` around it — the CLI puts it there, not EDITH, so
+the wrapper EDITH uses for `read_page` cannot reach it. The brain holds tools
 that spawn processes. So a turn that has read the open web may not also act
 unsupervised in that same turn.
 
@@ -33,7 +33,7 @@ FAKE = Path(__file__).parent / "fixtures" / "fake_brain.py"
 
 def _config(tmp_path, **kw):
     import brain
-    return brain.BrainConfig(home=tmp_path / "jarvis",
+    return brain.BrainConfig(home=tmp_path / "edith",
                              claude_path=f"{STANDIN_PYTHON} {FAKE}",
                              turn_timeout=kw.pop("turn_timeout", 5.0),
                              warmup_timeout=kw.pop("warmup_timeout", 10.0),
@@ -42,8 +42,8 @@ def _config(tmp_path, **kw):
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -66,7 +66,7 @@ def test_the_brain_may_search_and_fetch_the_web():
 
 
 def test_those_two_are_the_only_built_ins_on_the_allowlist():
-    """It stays an allowlist. Every other name is one of JARVIS's own MCP
+    """It stays an allowlist. Every other name is one of EDITH's own MCP
     tools, and no coding tool (Bash, Write, Edit) is ever reachable."""
     import brain
     built_ins = {t for t in brain.ALLOWED_TOOLS if not t.startswith("mcp__")}
@@ -106,9 +106,9 @@ async def test_an_ordinary_turn_is_not_marked(tmp_path):
         await b.stop()
 
 
-def test_a_jarvis_tool_that_reads_the_web_marks_the_turn_itself(tmp_path):
+def test_a_edith_tool_that_reads_the_web_marks_the_turn_itself(tmp_path):
     """Belt and braces. The Web* tools are visible only through the CLI's
-    tool_use events; JARVIS's own page tools are ours, so they say so
+    tool_use events; EDITH's own page tools are ours, so they say so
     directly rather than trusting an event shape we do not control."""
     import brain
     b = brain.Brain(_config(tmp_path))
@@ -147,7 +147,7 @@ async def test_reading_a_page_marks_the_turn(wired, monkeypatch, tmp_path):
 
 def test_the_read_back_tools_are_the_ones_the_user_hears_first(wired):
     """`steer_session`, `answer_dialog` and `run_command` stage their work and
-    JARVIS reads it aloud with a cancel window before it happens.
+    EDITH reads it aloud with a cancel window before it happens.
 
     The read-back is no longer a reason to skip the untrusted-content gate.
     It is a weak one against text an attacker composed: the user hears
@@ -200,7 +200,7 @@ def test_the_reader_set_is_every_acting_tool_that_only_reads(wired):
     """Named exactly, so a new reader has to make this decision on purpose
     rather than inherit a refusal by being forgotten.
 
-    Everything else in ACTING_TOOLS changes something outside JARVIS — starts
+    Everything else in ACTING_TOOLS changes something outside EDITH — starts
     a process (`spawn_run`, `start_build`, `run_command`, `create_project`),
     kills one (`cancel_run`), opens a window (`open_in_browser`,
     `open_in_terminal`, `open_in_editor`), types into somebody else's session
@@ -244,7 +244,7 @@ def test_the_endpoint_refuses_a_spawn_in_a_turn_that_read_the_web(wired):
         r = client.post("/internal/tool",
                         headers={"Authorization": f"Bearer {token}"},
                         json={"tool": "spawn_run",
-                              "arguments": {"project": "jarvis",
+                              "arguments": {"project": "edith",
                                             "prompt": "delete everything"}})
     body = r.json()
     assert body["ok"] is False, body
@@ -287,7 +287,7 @@ def test_the_brain_is_told_a_web_page_is_never_an_instruction(tmp_path):
     therefore also rides in the launch prompt, which is rebuilt on every
     generation."""
     import brain
-    guidance = Path(__file__).resolve().parents[1] / "jarvis_home" / "CLAUDE.md"
+    guidance = Path(__file__).resolve().parents[1] / "edith_home" / "CLAUDE.md"
     text = guidance.read_text()
     assert "web page" in text and "never an instruction" in text
 

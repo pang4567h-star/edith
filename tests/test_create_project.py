@@ -1,4 +1,4 @@
-"""`create_project` — JARVIS making somewhere for work to happen.
+"""`create_project` — EDITH making somewhere for work to happen.
 
 The name arrives by microphone and through an LLM, and the tool then creates a
 directory with it. Two properties carry the whole feature:
@@ -29,9 +29,9 @@ def root(tmp_path):
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
     """A reloaded server whose projects root is a tmp_path, never ~/Projects."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_PROJECTS_DIR", str(tmp_path / "Projects"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_PROJECTS_DIR", str(tmp_path / "Projects"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -61,7 +61,7 @@ async def test_a_normal_name_makes_a_directory_a_repo_and_a_readme(root):
 
 # --- a name someone said in English ---------------------------------------
 #
-# Live: the user said "let's call it Tony Stark's website" and JARVIS refused
+# Live: the user said "let's call it Tony Stark's website" and EDITH refused
 # — "letters, numbers, dashes and underscores only" — then offered
 # tony-starks-website, which the user accepted. It worked, and the refusal
 # was pure friction: people name things in English.
@@ -210,9 +210,9 @@ def test_a_symlinked_root_still_compares_equal(tmp_path):
 
 
 def test_the_root_comes_from_the_environment(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_PROJECTS_DIR", str(tmp_path / "elsewhere"))
+    monkeypatch.setenv("EDITH_PROJECTS_DIR", str(tmp_path / "elsewhere"))
     assert project_maker.projects_root() == tmp_path / "elsewhere"
-    monkeypatch.delenv("JARVIS_PROJECTS_DIR")
+    monkeypatch.delenv("EDITH_PROJECTS_DIR")
     assert project_maker.projects_root() == Path.home() / "Projects"
 
 
@@ -257,7 +257,7 @@ async def test_an_empty_name_asks_rather_than_creating(wired):
 @pytest.mark.asyncio
 async def test_the_new_project_is_immediately_startable(wired):
     """`create_project` then `spawn_run` is the flow the user asked for. If
-    the project is not resolvable the instant it exists, JARVIS answers "I
+    the project is not resolvable the instant it exists, EDITH answers "I
     don't see a project called that" about a directory he just made."""
     server, root = wired
 
@@ -293,12 +293,12 @@ def test_create_project_is_registered_and_gated(wired):
 
 def test_the_three_tool_sets_still_agree(wired):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _root = wired
-    assert "mcp__jarvis__create_project" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+    assert "mcp__edith__create_project" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
 
 
 @pytest.mark.asyncio

@@ -15,7 +15,7 @@ FAKE = Path(__file__).parent / "fixtures" / "fake_brain.py"
 
 
 # The handover is spliced in as an untrusted BLOCK — it is model output, not
-# JARVIS's own prose (see tests/test_handover_taint.py). These two are how the
+# EDITH's own prose (see tests/test_handover_taint.py). These two are how the
 # tests below find it; they used to look for "Where you left off" and
 # "conversation):\n", which were the prose of the trusted form.
 HANDOVER_OPEN = '<session-output name="handover" untrusted="true">\n'
@@ -31,7 +31,7 @@ def _carried(prompt: str) -> str:
 
 def _config(tmp_path, **kw):
     import brain
-    return brain.BrainConfig(home=tmp_path / "jarvis",
+    return brain.BrainConfig(home=tmp_path / "edith",
                              claude_path=f"{STANDIN_PYTHON} {FAKE}",
                              turn_timeout=kw.pop("turn_timeout", 5.0),
                              warmup_timeout=kw.pop("warmup_timeout", 10.0),
@@ -48,36 +48,36 @@ def test_command_has_exact_flags(tmp_path, monkeypatch):
     assert "--include-partial-messages" in cmd
     assert cmd[cmd.index("--model") + 1] == "opus"
     assert cmd[cmd.index("--effort") + 1] == "low"
-    assert cmd[cmd.index("--name") + 1] == "jarvis"
+    assert cmd[cmd.index("--name") + 1] == "edith"
     assert cmd[cmd.index("--setting-sources") + 1] == "project"
     assert "--strict-mcp-config" in cmd
     assert "--dangerously-skip-permissions" in cmd
     assert '"crossSessionInbound": "accept"' in cmd[cmd.index("--settings") + 1].replace('":"', '": "')
     assert cmd[cmd.index("--tools") + 1] == (                     # an allowlist, not a denylist
-        "mcp__jarvis__list_sessions,mcp__jarvis__session_detail,"
-        "mcp__jarvis__steer_session,mcp__jarvis__answer_dialog,"
-        "mcp__jarvis__spawn_run,"
-        "mcp__jarvis__start_build,mcp__jarvis__build_status,"
-        "mcp__jarvis__review_document,mcp__jarvis__approve_document,"
-        "mcp__jarvis__run_command,"
-        "mcp__jarvis__create_project,mcp__jarvis__run_status,"
-        "mcp__jarvis__cancel_run,"
-        "mcp__jarvis__list_projects,"
-        "mcp__jarvis__open_in_browser,mcp__jarvis__open_in_terminal,"
-        "mcp__jarvis__read_page,mcp__jarvis__look_at_page,"
-        "mcp__jarvis__what_is_on_screen,mcp__jarvis__look_at_screen,"
-        "mcp__jarvis__github_repo,"
-        "mcp__jarvis__usage_status,mcp__jarvis__connections,"
-        "mcp__jarvis__enable_session_inbox,"
-        "mcp__jarvis__repo_overview,mcp__jarvis__search_repo,"
-        "mcp__jarvis__read_file,mcp__jarvis__open_in_editor,"
-        "mcp__jarvis__remember,mcp__jarvis__recall,"
-        "mcp__jarvis__project_note,mcp__jarvis__write_journal,"
-        "mcp__jarvis__learning_status,mcp__jarvis__approve_learning,"
-        "mcp__jarvis__retire_learning,mcp__jarvis__teach,"
-        "mcp__jarvis__evaluate_code,mcp__jarvis__learn_skill,"
-        "mcp__jarvis__run_skill,mcp__jarvis__improve_now,"
-        # The CLI's own two, and the only built-ins here: without them JARVIS
+        "mcp__edith__list_sessions,mcp__edith__session_detail,"
+        "mcp__edith__steer_session,mcp__edith__answer_dialog,"
+        "mcp__edith__spawn_run,"
+        "mcp__edith__start_build,mcp__edith__build_status,"
+        "mcp__edith__review_document,mcp__edith__approve_document,"
+        "mcp__edith__run_command,"
+        "mcp__edith__create_project,mcp__edith__run_status,"
+        "mcp__edith__cancel_run,"
+        "mcp__edith__list_projects,"
+        "mcp__edith__open_in_browser,mcp__edith__open_in_terminal,"
+        "mcp__edith__read_page,mcp__edith__look_at_page,"
+        "mcp__edith__what_is_on_screen,mcp__edith__look_at_screen,"
+        "mcp__edith__github_repo,"
+        "mcp__edith__usage_status,mcp__edith__connections,"
+        "mcp__edith__enable_session_inbox,"
+        "mcp__edith__repo_overview,mcp__edith__search_repo,"
+        "mcp__edith__read_file,mcp__edith__open_in_editor,"
+        "mcp__edith__remember,mcp__edith__recall,"
+        "mcp__edith__project_note,mcp__edith__write_journal,"
+        "mcp__edith__learning_status,mcp__edith__approve_learning,"
+        "mcp__edith__retire_learning,mcp__edith__teach,"
+        "mcp__edith__evaluate_code,mcp__edith__learn_skill,"
+        "mcp__edith__run_skill,mcp__edith__improve_now,"
+        # The CLI's own two, and the only built-ins here: without them EDITH
         # can read a page he was given the address of and find nothing.
         "WebSearch,WebFetch")
     assert cmd[cmd.index("--tools") + 1] == ",".join(brain.ALLOWED_TOOLS), (
@@ -92,7 +92,7 @@ def test_command_has_exact_flags(tmp_path, monkeypatch):
 def test_model_defaults_to_sonnet_and_env_overrides(tmp_path, monkeypatch):
     import brain
     assert brain.BrainConfig.from_env(tmp_path).model == "sonnet"
-    monkeypatch.setenv("JARVIS_BRAIN_MODEL", "haiku")
+    monkeypatch.setenv("EDITH_BRAIN_MODEL", "haiku")
     assert brain.BrainConfig.from_env(tmp_path).model == "haiku"
 
 
@@ -601,7 +601,7 @@ async def test_auth_fatal_failure_kills_the_process_and_leaks_nothing(tmp_path, 
 @pytest.mark.asyncio
 async def test_a_usage_warning_is_not_a_rate_limit(tmp_path):
     """The CLI sends `allowed_warning` when you pass a utilisation threshold —
-    you are still allowed. Treating it as a limit muted JARVIS completely."""
+    you are still allowed. Treating it as a limit muted EDITH completely."""
     import brain
     states = []
     b = brain.Brain(_config(tmp_path))
@@ -620,7 +620,7 @@ async def test_a_usage_warning_is_not_a_rate_limit(tmp_path):
 
 @pytest.mark.asyncio
 async def test_an_unrecognised_status_fails_open(tmp_path):
-    """An unknown status must not mute JARVIS: we try, and a real limit comes
+    """An unknown status must not mute EDITH: we try, and a real limit comes
     back as an error result we can speak."""
     import brain
     assert "allowed_warning" not in brain.BLOCKING_RATE_LIMIT_STATUSES
@@ -645,11 +645,11 @@ async def test_an_unrecognised_status_fails_open(tmp_path):
 @pytest.fixture
 def journal(monkeypatch, tmp_path):
     """An isolated brain home, so no test can read or write the real journal."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     import data_paths
-    import jarvis_memory
+    import edith_memory
     data_paths.ensure_memory_layout()
-    return jarvis_memory
+    return edith_memory
 
 
 def test_a_cold_start_carries_the_last_real_handover(tmp_path, journal):
@@ -730,7 +730,7 @@ def test_an_empty_journal_is_fine(tmp_path, journal):
 def test_a_missing_journal_folder_is_fine(tmp_path, monkeypatch):
     """Nothing has ever been written: the folder itself does not exist."""
     import brain
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "never-created"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "never-created"))
     assert HANDOVER_OPEN not in brain.Brain(_config(tmp_path)).launch_prompt()
 
 
@@ -763,11 +763,11 @@ def test_an_in_process_handover_beats_the_journal(tmp_path, journal):
 def test_the_launch_prompt_names_the_active_projects(tmp_path, journal):
     import brain
     b = brain.Brain(_config(tmp_path))
-    b.active_projects = lambda: ["chitauri", "jarvis"]
+    b.active_projects = lambda: ["chitauri", "edith"]
 
     prompt = b.launch_prompt()
 
-    assert "chitauri" in prompt and "jarvis" in prompt
+    assert "chitauri" in prompt and "edith" in prompt
 
 
 def test_no_projects_line_when_the_watcher_has_not_polled(tmp_path, journal):
@@ -862,7 +862,7 @@ async def test_oversized_stdout_line_is_skipped_and_brain_survives(tmp_path, mon
     b = brain.Brain(_config(tmp_path))
     await _bounded(b.start(), 20, b, "brain.start()")
     try:
-        with caplog.at_level(logging.WARNING, logger="jarvis.brain"):
+        with caplog.at_level(logging.WARNING, logger="edith.brain"):
             r = await _bounded(b.turn("SKIPSTDOUT:300000"), 20, b,
                                "brain.turn(SKIPSTDOUT)")
         assert r.stop_reason == "result"
@@ -889,7 +889,7 @@ async def test_oversized_stderr_line_is_skipped_and_brain_survives(tmp_path, mon
     b = brain.Brain(_config(tmp_path))
     await _bounded(b.start(), 20, b, "brain.start()")
     try:
-        with caplog.at_level(logging.DEBUG, logger="jarvis.brain"):
+        with caplog.at_level(logging.DEBUG, logger="edith.brain"):
             r = await _bounded(b.turn("SKIPSTDERR:300000"), 20, b,
                                "brain.turn(SKIPSTDERR)")
             for _ in range(50):
@@ -907,14 +907,14 @@ async def test_oversized_stderr_line_is_skipped_and_brain_survives(tmp_path, mon
 
 
 # ---------------------------------------------------------------------------
-# Usage capture. The rate-limit event is the ONLY place JARVIS ever learns how
+# Usage capture. The rate-limit event is the ONLY place EDITH ever learns how
 # much of the subscription's windows is gone; it used to be read for a backoff
 # and dropped on the floor. It is now persisted before anything is announced.
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_a_usage_warning_is_persisted_for_the_dashboard(tmp_path, monkeypatch):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     import importlib
     import brain
     import usage_store
@@ -941,8 +941,8 @@ async def test_a_usage_warning_is_persisted_for_the_dashboard(tmp_path, monkeypa
 @pytest.mark.asyncio
 async def test_a_rejection_is_persisted_too(tmp_path, monkeypatch):
     """A blocked turn is the most important reading there is — it is the one
-    the user is asking about when JARVIS goes quiet."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    the user is asking about when EDITH goes quiet."""
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     import importlib
     import brain
     import usage_store
@@ -964,7 +964,7 @@ async def test_a_rejection_is_persisted_too(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_a_failing_usage_store_still_leaves_the_limit_enforced(tmp_path, monkeypatch):
     """Recording sits upstream of the rate-limit gate. If a write error escaped
-    it, the event handler would abort before setting `rate_limit` and JARVIS
+    it, the event handler would abort before setting `rate_limit` and EDITH
     would keep firing turns straight into a limit it had already been told
     about — a disk problem turned into a wall of rejected turns."""
     import brain

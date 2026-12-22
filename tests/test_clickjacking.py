@@ -2,8 +2,8 @@
 
 Framing breaks that premise without forging anything. A hostile page puts
 `http://localhost:8340/dashboard` in an iframe, makes it invisible, lays its
-own bait over the top, and waits for one click. The click lands on JARVIS's
-own button, so the POST that follows is made *by JARVIS's own page*: it
+own bait over the top, and waits for one click. The click lands on EDITH's
+own button, so the POST that follows is made *by EDITH's own page*: it
 carries `Origin: http://localhost:8340`, which is exactly the origin the
 guard is built to admit. One click is `POST /api/restart`,
 `POST /api/runs/{id}/retry`, or `DELETE /api/runs/{id}`.
@@ -46,9 +46,9 @@ HOSTILE_ORIGIN = "http://evil.example"
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.delenv("JARVIS_ALLOWED_ORIGINS", raising=False)
-    monkeypatch.setenv("JARVIS_PORT", "8340")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("EDITH_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.setenv("EDITH_PORT", "8340")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -122,7 +122,7 @@ def test_a_404_carries_the_headers_too(env):
 
 
 def test_a_static_asset_carries_the_headers_too(env, tmp_path):
-    """`/assets` is a StaticFiles mount, not a route JARVIS writes."""
+    """`/assets` is a StaticFiles mount, not a route EDITH writes."""
     c, server = env
     dist = server.FRONTEND_DIST / "assets"
     if not dist.exists():

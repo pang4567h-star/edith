@@ -1,6 +1,6 @@
 """What the CLI last told us about the subscription's limits.
 
-JARVIS runs on a Claude Code subscription, not on an API key — `claude_env`
+EDITH runs on a Claude Code subscription, not on an API key — `claude_env`
 scrubs every `ANTHROPIC_*` variable precisely so the CLI can never bill one.
 So there is no spend to report. What there IS, and what the user actually
 asks for out loud ("what's my session limit"), is how much of the five-hour
@@ -41,7 +41,7 @@ from typing import Any, Optional
 
 import data_paths
 
-log = logging.getLogger("jarvis.usage_store")
+log = logging.getLogger("edith.usage_store")
 
 # How old a reading may be before the UI must say so. A five-hour window can
 # move a long way in half an hour of work, so half an hour is the line.

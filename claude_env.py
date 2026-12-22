@@ -1,6 +1,6 @@
-"""The environment every Claude Code child of JARVIS is given.
+"""The environment every Claude Code child of EDITH is given.
 
-There is exactly one rule and it is a billing rule: JARVIS's Claude Code
+There is exactly one rule and it is a billing rule: EDITH's Claude Code
 children run on the user's **subscription**, never on an API key. The CLI
 prefers an inherited `ANTHROPIC_API_KEY` over the login without saying so —
 `claude auth status` still reports `loggedIn: true` while `apiKeySource`
@@ -42,7 +42,7 @@ SCRUBBED_ENV_KEYS = {"CLAUDECODE"}
 # This is a buffer *ceiling*, not a pre-allocation: asyncio grows the
 # underlying bytearray as data arrives, so a generous limit costs nothing
 # while idle. 64 MiB is comfortably larger than any single stream-json line
-# JARVIS has observed in practice (the worst offenders are full-file Read
+# EDITH has observed in practice (the worst offenders are full-file Read
 # results and large diffs, which top out in the low single-digit MiB) while
 # staying small enough that even a runaway line cannot balloon memory
 # unboundedly — pass this to every `create_subprocess_exec(..., limit=...)`

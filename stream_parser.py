@@ -221,7 +221,7 @@ def assess_outcome(events: list[dict], result_text: str = "") -> str:
 #
 # The executor stored every stream-json line verbatim, and
 # claude_env.STREAM_LINE_LIMIT is 64 MiB — so a single line could be several
-# MiB, permanently, in jarvis.db, and a chatty build emits thousands of
+# MiB, permanently, in edith.db, and a chatty build emits thousands of
 # events.
 #
 # 256 KiB is the threshold. It is far above anything a person would ever
@@ -275,7 +275,7 @@ def cap_payload(line: str, event: dict) -> str:
     # it) and say plainly what happened.
     return json.dumps({
         "type": event_kind(event),
-        "jarvis_truncated": True,
-        "jarvis_original_chars": len(line),
-        "jarvis_preview": line[:PAYLOAD_STRING_MAX],
+        "edith_truncated": True,
+        "edith_original_chars": len(line),
+        "edith_preview": line[:PAYLOAD_STRING_MAX],
     })

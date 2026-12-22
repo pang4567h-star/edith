@@ -1,14 +1,14 @@
-"""The review surface, as the page and as JARVIS see it.
+"""The review surface, as the page and as EDITH see it.
 
 `/api/specs` and `/api/specs/doc` feed the SPECS tab; `review_document` and
 `approve_document` are how the same documents reach the conversation. The
 property this file exists to protect is the one the whole surface rests on:
 
     the number the user says means the same section on the page and in
-    JARVIS's mouth.
+    EDITH's mouth.
 
 It is guaranteed structurally — both sides call `specs.read_document`, and
-`test_the_page_and_jarvis_are_handed_the_same_numbering` fails if either ever
+`test_the_page_and_edith_are_handed_the_same_numbering` fails if either ever
 starts counting for itself.
 
 Nothing here spawns a process, opens a socket to the outside, or writes
@@ -53,7 +53,7 @@ PLAN = """\
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
     """A reloaded server with exactly one project, on disk, in tmp_path."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
     import data_paths
     importlib.reload(data_paths)
@@ -93,7 +93,7 @@ def client(wired):
     server, root, relative = wired
     entry = list(server.cached_projects)
     # The dashboard's own Origin: /ws/specs refuses a handshake from a page
-    # JARVIS does not serve. See test_web_security.py.
+    # EDITH does not serve. See test_web_security.py.
     with TestClient(server.app,
                     headers={"Origin": "http://localhost:5173"}) as c:
         server.cached_projects = entry
@@ -214,7 +214,7 @@ def test_the_socket_notices_a_change_in_either_copy(monkeypatch, with_worktree):
     """The fingerprint has to carry the path, or a change in the worktree
     looks identical to no change at all."""
     c, _, _, tree = with_worktree
-    monkeypatch.setenv("JARVIS_SPECS_POLL", "0.05")
+    monkeypatch.setenv("EDITH_SPECS_POLL", "0.05")
     with c.websocket_connect("/ws/specs") as ws:
         assert _next_message(ws)["type"] == "hello"
         doc = next((tree / builds.SPEC_DIR).glob("*.md"))
@@ -295,12 +295,12 @@ def test_an_unknown_project_is_a_404(client):
 
 def test_both_tools_are_wired_and_declared(wired):
     server, _, _ = wired
-    import jarvis_mcp
+    import edith_mcp
     import brain
     for name in ("review_document", "approve_document"):
         assert name in server.TOOL_HANDLERS
-        assert f"mcp__jarvis__{name}" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+        assert f"mcp__edith__{name}" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
 
 
 def test_approving_acts_and_so_is_gated(wired):
@@ -359,7 +359,7 @@ def test_approve_document_refuses_a_path_it_cannot_contain(wired):
     assert not (root / specs.APPROVAL_DIR).exists()
 
 
-def test_the_page_and_jarvis_are_handed_the_same_numbering(client):
+def test_the_page_and_edith_are_handed_the_same_numbering(client):
     """The guarantee. Both sides come out of `specs.read_document`, so a
     number the user says lands on the same section either way."""
     c, server, root, _ = client
@@ -372,7 +372,7 @@ def test_the_page_and_jarvis_are_handed_the_same_numbering(client):
              "section": section["number"]})
         assert section["title"] in spoken, (
             f"section {section['number']} is {section['title']!r} on the page "
-            f"but JARVIS read back: {spoken!r}")
+            f"but EDITH read back: {spoken!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -419,11 +419,11 @@ def test_the_socket_opens_with_a_hint_to_reconcile(client):
 
 
 def test_a_document_changing_on_disk_wakes_the_page(monkeypatch, client):
-    """A spec is revised by JARVIS on disk, with nothing to push an event —
+    """A spec is revised by EDITH on disk, with nothing to push an event —
     so the socket watches the files and says only that something moved. The
     client reconciles against /api/specs; the hint carries no content."""
     c, server, root, relative = client
-    monkeypatch.setenv("JARVIS_SPECS_POLL", "0.05")
+    monkeypatch.setenv("EDITH_SPECS_POLL", "0.05")
     with c.websocket_connect("/ws/specs") as ws:
         assert _next_message(ws)["type"] == "hello"
         doc = root / relative
@@ -437,7 +437,7 @@ def test_an_approval_wakes_the_page_too(monkeypatch, client):
     """Approving by voice changes no document, only a record beside it — and
     the page has to notice, or it goes on showing "awaiting"."""
     c, server, root, relative = client
-    monkeypatch.setenv("JARVIS_SPECS_POLL", "0.05")
+    monkeypatch.setenv("EDITH_SPECS_POLL", "0.05")
     with c.websocket_connect("/ws/specs") as ws:
         assert _next_message(ws)["type"] == "hello"
         specs.record_approval(str(root), relative)

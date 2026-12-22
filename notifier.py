@@ -1,7 +1,7 @@
 """
-JARVIS Notifier -- macOS notification fallback.
+EDITH Notifier -- macOS notification fallback.
 
-When JARVIS needs the user's attention but no browser tab is connected to
+When EDITH needs the user's attention but no browser tab is connected to
 speak through, this posts a native macOS notification instead. See
 actions.py for the project's usual pattern of driving `osascript`; this
 module differs from it deliberately (see below) because the text here is
@@ -9,7 +9,7 @@ attacker-influenced.
 
 Notification titles/messages surface a Claude Code session's title or its
 last message -- text that originates in someone else's transcript, not
-text JARVIS wrote itself. actions.py's `applescript_escape()` handles this
+text EDITH wrote itself. actions.py's `applescript_escape()` handles this
 by escaping quotes/backslashes before interpolating into the script
 *source*. That is fine for its callers, but here we take a stronger
 approach: the script never contains the untrusted text at all. It is
@@ -33,7 +33,7 @@ import os
 import shutil
 import sys
 
-log = logging.getLogger("jarvis.notifier")
+log = logging.getLogger("edith.notifier")
 
 _WINDOWS = sys.platform == "win32"
 
@@ -68,18 +68,18 @@ end run
 _WINDOWS_APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
 
 # Fixed script, no untrusted text ever enters this string. The three values
-# arrive in JARVIS_NOTIFY_* environment variables (see module docstring).
+# arrive in EDITH_NOTIFY_* environment variables (see module docstring).
 _WINDOWS_SCRIPT = """$ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 $kind = [Windows.UI.Notifications.ToastTemplateType]::ToastText04
 $xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent($kind)
 $lines = $xml.GetElementsByTagName('text')
-$values = @($env:JARVIS_NOTIFY_TITLE, $env:JARVIS_NOTIFY_SUBTITLE, $env:JARVIS_NOTIFY_MESSAGE)
+$values = @($env:EDITH_NOTIFY_TITLE, $env:EDITH_NOTIFY_SUBTITLE, $env:EDITH_NOTIFY_MESSAGE)
 for ($i = 0; $i -lt 3; $i++) {
     $lines.Item($i).AppendChild($xml.CreateTextNode([string]$values[$i])) > $null
 }
 $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:JARVIS_NOTIFY_APP).Show($toast)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:EDITH_NOTIFY_APP).Show($toast)
 """
 
 
@@ -129,10 +129,10 @@ async def notify(title: str, message: str, *, subtitle: str = "") -> bool:
                     "-EncodedCommand",
                     base64.b64encode(_WINDOWS_SCRIPT.encode("utf-16-le")).decode()]
             env = {**os.environ,
-                   "JARVIS_NOTIFY_TITLE": safe_title,
-                   "JARVIS_NOTIFY_SUBTITLE": safe_subtitle,
-                   "JARVIS_NOTIFY_MESSAGE": safe_message,
-                   "JARVIS_NOTIFY_APP": _WINDOWS_APP_ID}
+                   "EDITH_NOTIFY_TITLE": safe_title,
+                   "EDITH_NOTIFY_SUBTITLE": safe_subtitle,
+                   "EDITH_NOTIFY_MESSAGE": safe_message,
+                   "EDITH_NOTIFY_APP": _WINDOWS_APP_ID}
             script = b""
         else:
             tool = "osascript"

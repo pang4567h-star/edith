@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -54,7 +54,7 @@ def test_dispatch_registry_is_gone(env):
 
 
 # ---------------------------------------------------------------------------
-# format_runs_for_prompt — what JARVIS is working on, as prompt context
+# format_runs_for_prompt — what EDITH is working on, as prompt context
 # ---------------------------------------------------------------------------
 
 def test_format_runs_for_prompt_lists_active(env):

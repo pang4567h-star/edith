@@ -1,6 +1,6 @@
-"""Who is allowed to reach JARVIS's HTTP and WebSocket surface.
+"""Who is allowed to reach EDITH's HTTP and WebSocket surface.
 
-JARVIS spawns `claude --dangerously-skip-permissions` on request and reads
+EDITH spawns `claude --dangerously-skip-permissions` on request and reads
 every conversation on the machine. Until this module existed, anything that
 could open a TCP connection could do both: `POST /api/runs` was remote code
 execution, and `/ws/voice` accepted a handshake from any web page the user
@@ -23,7 +23,7 @@ It sends no `Origin` at all, but it can read the tool token out of a 0600
 file in the data directory, which only this user can open. That token is
 what admits it.
 
-So: a request is authorized if its `Origin` is one JARVIS actually serves
+So: a request is authorized if its `Origin` is one EDITH actually serves
 from, or if it carries the tool token. A WebSocket with no `Origin` is not a
 browser; it is refused unless it has the token, because "no Origin" is
 exactly what the LAN exploit looks like, and refusing it outright would
@@ -38,7 +38,7 @@ Reads (`GET`, `HEAD`) are deliberately not gated on `Origin`. A same-origin
 `GET` from fetch carries no `Origin` header at all, so gating them would
 break the dashboard the moment it asked for `/api/runs`, and the browser has
 no token to offer instead. What keeps a hostile page from *reading* those
-responses is that JARVIS sends no CORS headers at all any more; what keeps a
+responses is that EDITH sends no CORS headers at all any more; what keeps a
 LAN client from reading them is the loopback bind.
 
 One thing does gate every request including the reads: `host_allowed`. DNS
@@ -50,7 +50,7 @@ it controls, which has a dot in it.
 Framing is the *other* way around the Origin check, and it forges nothing.
 A hostile page iframes `http://localhost:8340/dashboard`, makes it
 invisible, lays bait over the top, and harvests one click. The click lands
-on JARVIS's own button, so the request it makes is made by JARVIS's own
+on EDITH's own button, so the request it makes is made by EDITH's own
 page and carries the one `Origin` the guard exists to admit. Every response
 therefore says it will not be framed — see `SECURITY_HEADERS`.
 """
@@ -69,7 +69,7 @@ from starlette.responses import JSONResponse
 
 import data_paths
 
-log = logging.getLogger("jarvis.auth")
+log = logging.getLogger("edith.auth")
 
 # The methods that can change something. A GET cannot be gated (see above),
 # so anything with a side effect must not be one.
@@ -79,7 +79,7 @@ MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 
 # Vite's dev server. It takes the next free port when 5173 is busy, and the
-# user must not have to discover that a second `npm run dev` broke JARVIS —
+# user must not have to discover that a second `npm run dev` broke EDITH —
 # so the window is a handful of ports wide, not one. Deliberately not "any
 # loopback port": a page on http://localhost:3000 is somebody else's dev
 # server and is exactly as much a stranger as evil.example.
@@ -92,7 +92,7 @@ DEV_SERVER_PORTS = tuple(range(5173, 5181))
 
 DEFAULT_API_PORT = 8340
 
-# Sent on EVERY response JARVIS writes — HTML, JSON, static asset, 404, and
+# Sent on EVERY response EDITH writes — HTML, JSON, static asset, 404, and
 # the guard's own 403s. Not per-route: a header applied per route is a header
 # somebody forgets on the route added next month.
 #
@@ -105,7 +105,7 @@ DEFAULT_API_PORT = 8340
 #       JSON response cannot be framed either.
 #
 #   nosniff
-#       JARVIS answers with JSON that contains attacker-influenced text
+#       EDITH answers with JSON that contains attacker-influenced text
 #       (a prompt, a file path, an LLM's own words). Without this a browser
 #       is free to decide a response "looks like" HTML and run it.
 #
@@ -150,15 +150,15 @@ def apply_security_headers(raw_headers) -> list[tuple[bytes, bytes]]:
 # ---------------------------------------------------------------------------
 #
 # Three things need to know: the origin allowlist, the Host allowlist, and
-# the URL the brain's MCP child dials. All three read JARVIS_PORT /
-# JARVIS_BIND_HOST / JARVIS_SCHEME, and until now only `server.main()` ever
+# the URL the brain's MCP child dials. All three read EDITH_PORT /
+# EDITH_BIND_HOST / EDITH_SCHEME, and until now only `server.main()` ever
 # wrote them. So `python server.py --port 9000` worked and
 #
 #     uvicorn server:app --port 9000
 #
 # did not: nothing set the variables, the allowlist was still built for
 # 8340, and the operator's own browser at http://localhost:9000 was refused
-# by JARVIS's own guard. `uvicorn server:app` on uvicorn's default port 8000
+# by EDITH's own guard. `uvicorn server:app` on uvicorn's default port 8000
 # had the same problem, and so did the `--host 0.0.0.0` warning, which was
 # printed from `__main__` and therefore never seen by the one launch path
 # that most needed it.
@@ -171,13 +171,13 @@ def apply_security_headers(raw_headers) -> list[tuple[bytes, bytes]]:
 # defaults — and, when even that is not enough, saying so out loud instead
 # of guessing.
 
-# Uvicorn's own CLI defaults, which are not JARVIS's.
+# Uvicorn's own CLI defaults, which are not EDITH's.
 UVICORN_DEFAULT_HOST = "127.0.0.1"
 UVICORN_DEFAULT_PORT = 8000
 
-# JARVIS's, per `server.main()`'s argparse defaults.
-JARVIS_DEFAULT_HOST = "127.0.0.1"
-JARVIS_DEFAULT_PORT = DEFAULT_API_PORT
+# EDITH's, per `server.main()`'s argparse defaults.
+EDITH_DEFAULT_HOST = "127.0.0.1"
+EDITH_DEFAULT_PORT = DEFAULT_API_PORT
 
 # Every spelling of "only this machine" that can be *bound* to. Wider than
 # LOOPBACK_HOSTS above, which is about what a browser puts in an Origin:
@@ -244,12 +244,12 @@ def detect_bind(argv: Sequence[str] | None = None,
 
     launcher = (argv[0] if argv else "").rsplit("/", 1)[-1].lower()
     uvicorn_cli = launcher.startswith("uvicorn")
-    default_host = UVICORN_DEFAULT_HOST if uvicorn_cli else JARVIS_DEFAULT_HOST
-    default_port = UVICORN_DEFAULT_PORT if uvicorn_cli else JARVIS_DEFAULT_PORT
+    default_host = UVICORN_DEFAULT_HOST if uvicorn_cli else EDITH_DEFAULT_HOST
+    default_port = UVICORN_DEFAULT_PORT if uvicorn_cli else EDITH_DEFAULT_PORT
 
-    env_host = (environ.get("JARVIS_BIND_HOST") or "").strip()
-    env_port = (environ.get("JARVIS_PORT") or "").strip()
-    env_scheme = (environ.get("JARVIS_SCHEME") or "").strip()
+    env_host = (environ.get("EDITH_BIND_HOST") or "").strip()
+    env_port = (environ.get("EDITH_PORT") or "").strip()
+    env_scheme = (environ.get("EDITH_SCHEME") or "").strip()
 
     argv_host = _flag(argv, "--host")
     argv_port = _flag(argv, "--port")
@@ -298,9 +298,9 @@ def adopt_bind(bind: Bind) -> None:
     """
     if bind.source == "unknown":
         return
-    os.environ.setdefault("JARVIS_BIND_HOST", bind.host)
-    os.environ.setdefault("JARVIS_PORT", str(bind.port))
-    os.environ.setdefault("JARVIS_SCHEME", bind.scheme)
+    os.environ.setdefault("EDITH_BIND_HOST", bind.host)
+    os.environ.setdefault("EDITH_PORT", str(bind.port))
+    os.environ.setdefault("EDITH_SCHEME", bind.scheme)
 
 
 def exposure_warning(bind: Bind) -> list[str]:
@@ -316,10 +316,10 @@ def exposure_warning(bind: Bind) -> list[str]:
     """
     if bind.source == "unknown":
         return [
-            "! JARVIS could not work out what address it is listening on",
+            "! EDITH could not work out what address it is listening on",
             "  from how it was launched, so its own origin and Host checks",
             "  are using defaults that may be wrong — the browser may be",
-            "  refused. Set JARVIS_BIND_HOST and JARVIS_PORT to the address",
+            "  refused. Set EDITH_BIND_HOST and EDITH_PORT to the address",
             "  you are actually serving from.",
         ]
     if is_loopback(bind.host):
@@ -329,7 +329,7 @@ def exposure_warning(bind: Bind) -> list[str]:
         "  reach this port can read every conversation on this",
         "  machine; only the tool token stands in front of the",
         "  endpoints that act. Bind 127.0.0.1 unless you mean it —",
-        "  and if you do, set JARVIS_ALLOWED_ORIGINS to the address",
+        "  and if you do, set EDITH_ALLOWED_ORIGINS to the address",
         "  you will open the page at, or the browser will be",
         "  refused too.",
     ]
@@ -338,13 +338,13 @@ def exposure_warning(bind: Bind) -> list[str]:
 def api_port() -> int:
     """The port this server is actually bound to, per main()."""
     try:
-        return int(os.getenv("JARVIS_PORT", "") or DEFAULT_API_PORT)
+        return int(os.getenv("EDITH_PORT", "") or DEFAULT_API_PORT)
     except ValueError:
         return DEFAULT_API_PORT
 
 
 def allowed_origins() -> frozenset[str]:
-    """The origins JARVIS serves its own pages from — and nothing else.
+    """The origins EDITH serves its own pages from — and nothing else.
 
     Recomputed per call rather than cached: the port is only known once
     main() has parsed its arguments, and the test suite moves it.
@@ -356,7 +356,7 @@ def allowed_origins() -> frozenset[str]:
         for host in LOOPBACK_HOSTS
         for port in ports
     }
-    for extra in os.getenv("JARVIS_ALLOWED_ORIGINS", "").split(","):
+    for extra in os.getenv("EDITH_ALLOWED_ORIGINS", "").split(","):
         extra = extra.strip().rstrip("/")
         if extra:
             origins.add(extra)
@@ -378,16 +378,16 @@ def origin_allowed(origin: Optional[str]) -> bool:
 def allowed_hosts() -> frozenset[str]:
     """Host names an operator has said this server answers to.
 
-    The bind host counts: `python server.py --host jarvis.example.com` is
+    The bind host counts: `python server.py --host edith.example.com` is
     the operator saying that name IS this server, and the brain's own MCP
     child dials whatever main() was given. Every other dotted name has to be
-    named in JARVIS_ALLOWED_ORIGINS.
+    named in EDITH_ALLOWED_ORIGINS.
     """
     hosts = set()
-    bind = os.getenv("JARVIS_BIND_HOST", "").strip().strip("[]").lower()
+    bind = os.getenv("EDITH_BIND_HOST", "").strip().strip("[]").lower()
     if bind:
         hosts.add(bind)
-    for origin in os.getenv("JARVIS_ALLOWED_ORIGINS", "").split(","):
+    for origin in os.getenv("EDITH_ALLOWED_ORIGINS", "").split(","):
         origin = origin.strip()
         if not origin:
             continue
@@ -405,7 +405,7 @@ def host_allowed(host_header: Optional[str]) -> bool:
 
     The reads — /api/sessions, /api/specs/doc — cannot be gated on Origin,
     because a same-origin GET from fetch does not send one. What stops a
-    hostile page reading them is that JARVIS answers with no CORS headers.
+    hostile page reading them is that EDITH answers with no CORS headers.
     DNS rebinding goes around that: evil.example resolves to 127.0.0.1, the
     browser sends `Host: evil.example`, and the page and the response now
     share an origin, so no CORS is needed at all.
@@ -415,8 +415,8 @@ def host_allowed(host_header: Optional[str]) -> bool:
     DNS, and a public domain has a dot in it. An address literal is not a
     name and has nothing to rebind; a single-label host (`localhost`, a
     machine name, `testserver`) cannot be a public domain. Anything dotted
-    has to be declared in JARVIS_ALLOWED_ORIGINS — which an operator
-    reaching JARVIS at a .local or tailscale name has already had to set for
+    has to be declared in EDITH_ALLOWED_ORIGINS — which an operator
+    reaching EDITH at a .local or tailscale name has already had to set for
     the Origin check anyway.
     """
     if not host_header:
@@ -515,7 +515,7 @@ class OriginGuard:
             else:
                 await JSONResponse(
                     status_code=403,
-                    content={"error": "Refused: that Host is not one JARVIS "
+                    content={"error": "Refused: that Host is not one EDITH "
                                       "answers to."})(scope, receive, send)
             return
         if kind == "websocket":
@@ -531,7 +531,7 @@ class OriginGuard:
                 response = JSONResponse(
                     status_code=403,
                     content={"error": "Refused: this request did not come "
-                                      "from a page JARVIS serves, and "
+                                      "from a page EDITH serves, and "
                                       "carried no tool token."})
                 await response(scope, receive, send)
                 return

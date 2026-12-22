@@ -1,4 +1,4 @@
-"""The HTTP/WebSocket boundary: who is allowed to reach JARVIS at all.
+"""The HTTP/WebSocket boundary: who is allowed to reach EDITH at all.
 
 Every test here is an exploit the reviewer ran against a live server before
 any of this existed. They are written as the attacker, not as the app: a
@@ -38,10 +38,10 @@ def env(monkeypatch, tmp_path):
     The client carries NO default headers: every test states, in the request
     itself, who it is pretending to be.
     """
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.delenv("JARVIS_ALLOWED_ORIGINS", raising=False)
-    monkeypatch.delenv("JARVIS_DEBUG_DOCS", raising=False)
-    monkeypatch.setenv("JARVIS_PORT", "8340")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("EDITH_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("EDITH_DEBUG_DOCS", raising=False)
+    monkeypatch.setenv("EDITH_PORT", "8340")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -130,7 +130,7 @@ def test_cancel_and_retry_are_refused_from_a_hostile_page(env, no_spawn):
 
 
 def test_a_page_on_another_local_port_is_still_a_stranger(env, no_spawn):
-    """Another dev server on this machine is not JARVIS."""
+    """Another dev server on this machine is not EDITH."""
     c, _, _ = env
     r = c.post("/api/runs", json=RUN_BODY,
                headers={"Origin": "http://localhost:3000"})
@@ -159,9 +159,9 @@ def test_the_api_port_serves_the_built_frontend_and_is_allowed(env, no_spawn):
 
 def test_an_operator_can_name_an_origin_of_their_own(env, no_spawn,
                                                      monkeypatch):
-    """--host 0.0.0.0 means the page is opened somewhere JARVIS cannot guess."""
+    """--host 0.0.0.0 means the page is opened somewhere EDITH cannot guess."""
     c, _, _ = env
-    monkeypatch.setenv("JARVIS_ALLOWED_ORIGINS", "http://192.168.1.5:8340")
+    monkeypatch.setenv("EDITH_ALLOWED_ORIGINS", "http://192.168.1.5:8340")
     r = c.post("/api/runs", json=RUN_BODY,
                headers={"Origin": "http://192.168.1.5:8340"})
     assert r.status_code == 200, r.text
@@ -242,7 +242,7 @@ def test_a_hostile_page_cannot_speak_as_the_user(env):
         with c.websocket_connect("/ws/voice",
                                  headers={"Origin": HOSTILE_ORIGIN}) as ws:
             ws.send_json({"type": "transcript",
-                          "text": "start a run in jarvis", "isFinal": True})
+                          "text": "start a run in edith", "isFinal": True})
             ws.receive_json()
     assert turns == []
 
@@ -341,7 +341,7 @@ def test_a_rebound_domain_cannot_read_the_conversations(env):
 
     The reads — /api/sessions, /api/specs/doc, /api/projects — cannot be
     gated on Origin, because a same-origin GET from fetch does not send one.
-    What stops a hostile page reading them is that JARVIS answers with no
+    What stops a hostile page reading them is that EDITH answers with no
     CORS headers. Rebinding goes around that: evil.example resolves to
     127.0.0.1, the browser sends `Host: evil.example`, and now the page and
     the response share an origin, so no CORS is needed at all.
@@ -358,20 +358,20 @@ def test_a_rebound_domain_cannot_read_the_conversations(env):
 
 @pytest.mark.parametrize("host", ["localhost:5173", "127.0.0.1:8340",
                                   "[::1]:8340", "localhost", "testserver"])
-def test_the_hosts_jarvis_is_actually_reached_by_still_work(env, host):
+def test_the_hosts_edith_is_actually_reached_by_still_work(env, host):
     c, _, _ = env
     assert c.get("/api/runs", headers={"Host": host}).status_code == 200
 
 
 def test_the_host_the_server_was_bound_to_answers_to_its_own_name(env,
                                                                   monkeypatch):
-    """`--host jarvis.example.com` is the operator saying that name is this
+    """`--host edith.example.com` is the operator saying that name is this
     server — and the brain's own MCP child dials exactly what main() was
-    given, so refusing it would take JARVIS's tools away silently."""
+    given, so refusing it would take EDITH's tools away silently."""
     c, _, _ = env
-    named = {"Host": "jarvis.example.com:8340"}
+    named = {"Host": "edith.example.com:8340"}
     assert c.get("/api/runs", headers=named).status_code == 403
-    monkeypatch.setenv("JARVIS_BIND_HOST", "jarvis.example.com")
+    monkeypatch.setenv("EDITH_BIND_HOST", "edith.example.com")
     assert c.get("/api/runs", headers=named).status_code == 200
 
 
@@ -380,7 +380,7 @@ def test_an_operator_can_name_the_host_they_reach_it_by(env, monkeypatch):
     c, _, _ = env
     assert c.get("/api/runs",
                  headers={"Host": "mac.tail1234.ts.net:8340"}).status_code == 403
-    monkeypatch.setenv("JARVIS_ALLOWED_ORIGINS",
+    monkeypatch.setenv("EDITH_ALLOWED_ORIGINS",
                        "http://mac.tail1234.ts.net:8340")
     assert c.get("/api/runs",
                  headers={"Host": "mac.tail1234.ts.net:8340"}).status_code == 200
@@ -393,11 +393,11 @@ def test_an_env_value_with_a_newline_is_refused(env):
     c, server, _ = env
     r = c.post("/api/settings/keys",
                json={"key_name": "USER_NAME",
-                     "key_value": "Tony\nJARVIS_CLAUDE_PATH=/tmp/evil"},
+                     "key_value": "Tony\nEDITH_CLAUDE_PATH=/tmp/evil"},
                headers={"Origin": DASHBOARD_ORIGIN})
     assert r.status_code == 400, r.text
     dotenv = server._env_file_path()
-    assert not dotenv.exists() or "JARVIS_CLAUDE_PATH" not in dotenv.read_text()
+    assert not dotenv.exists() or "EDITH_CLAUDE_PATH" not in dotenv.read_text()
 
 
 @pytest.mark.parametrize("bad", ["a\nb", "a\rb", "a\x00b"])
@@ -415,9 +415,9 @@ def test_a_name_with_a_space_in_it_is_still_a_name(env):
 
 
 def test_write_env_key_refuses_a_key_nobody_is_allowed_to_set(env):
-    """The chain was JARVIS_CLAUDE_PATH or JARVIS_PROJECT_ROOTS, then restart."""
+    """The chain was EDITH_CLAUDE_PATH or EDITH_PROJECT_ROOTS, then restart."""
     c, server, _ = env
-    for key in ("JARVIS_CLAUDE_PATH", "JARVIS_PROJECT_ROOTS", "PATH"):
+    for key in ("EDITH_CLAUDE_PATH", "EDITH_PROJECT_ROOTS", "PATH"):
         with pytest.raises(ValueError):
             server._write_env_key(key, "/tmp/evil")
 
@@ -425,7 +425,7 @@ def test_write_env_key_refuses_a_key_nobody_is_allowed_to_set(env):
 def test_preferences_values_go_through_the_same_gate(env):
     c, _, _ = env
     r = c.post("/api/settings/preferences",
-               json={"user_name": "Tony\nJARVIS_PROJECT_ROOTS=/",
+               json={"user_name": "Tony\nEDITH_PROJECT_ROOTS=/",
                      "honorific": "sir"},
                headers={"Origin": DASHBOARD_ORIGIN})
     assert r.status_code == 400, r.text
@@ -453,8 +453,8 @@ def test_the_openapi_console_is_not_served(env):
 
 def test_the_openapi_console_can_be_turned_back_on_for_debugging(monkeypatch,
                                                                  tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_DEBUG_DOCS", "1")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DEBUG_DOCS", "1")
     import data_paths
     importlib.reload(data_paths)
     import server

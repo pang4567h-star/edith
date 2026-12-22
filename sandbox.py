@@ -1,4 +1,4 @@
-"""Running Python that JARVIS did not ship: evaluated code, learned skills.
+"""Running Python that EDITH did not ship: evaluated code, learned skills.
 
 Every execution is a separate `python -I -S -X utf8` child in an empty
 temporary directory with a scrubbed environment, a wall-clock timeout, and
@@ -57,7 +57,7 @@ FILE_MB = 16
 # prints a verdict of its own and exits early cannot know the nonce, so it
 # cannot be mistaken for the harness. (Code that goes looking for the nonce in
 # the harness's frames can; see "NOT a security boundary" above.)
-_MARKER = "\x1e__JARVIS_SANDBOX__"
+_MARKER = "\x1e__EDITH_SANDBOX__"
 
 
 @dataclass
@@ -228,7 +228,7 @@ def run_python(code: str, *, timeout: float = DEFAULT_TIMEOUT_SEC,
     `subject.py`) and report what happened. Blocking — call it through
     `asyncio.to_thread` from the event loop."""
     timeout = max(0.5, min(float(timeout), MAX_TIMEOUT_SEC))
-    with tempfile.TemporaryDirectory(prefix="jarvis-sandbox-") as work:
+    with tempfile.TemporaryDirectory(prefix="edith-sandbox-") as work:
         root = Path(work)
         (root / "subject.py").write_text(code, encoding="utf-8")
         for name, content in (files or {}).items():

@@ -1,10 +1,10 @@
-# JARVIS — Voice AI Assistant
+# EDITH — Voice AI Assistant
 
 ## Overview
-JARVIS (Just A Rather Very Intelligent System) is a voice-first AI assistant for macOS. It runs locally on your machine, driving Claude Code for development tasks — every execution recorded as a *run* and watchable at `/dashboard`.
+EDITH (Even Dead, I'm The Hero) is a voice-first AI assistant for macOS. It runs locally on your machine, driving Claude Code for development tasks — every execution recorded as a *run* and watchable at `/dashboard`.
 
 ## Quick Start
-Read `skills/jarvis-setup/SKILL.md` first — it carries setup and debugging
+Read `skills/edith-setup/SKILL.md` first — it carries setup and debugging
 facts (mic-in-Chrome-only, the per-port permission trap, subscription vs. API
 key, what an expired login sounds like, Accessibility) that were only learned
 by hitting them live, and this walkthrough assumes them.
@@ -12,7 +12,7 @@ by hitting them live, and this walkthrough assumes them.
 When a user clones this repo and starts Claude Code, help them:
 1. Copy .env.example to .env
 2. Install Claude Code (`npm install -g @anthropic-ai/claude-code`, 2.1.224 or
-   newer) and log in with `claude` — JARVIS's brain runs on your Claude
+   newer) and log in with `claude` — EDITH's brain runs on your Claude
    subscription, not on an API key
 3. Get a Fish Audio API key from fish.audio (required — there is no fallback
    voice)
@@ -25,7 +25,7 @@ When a user clones this repo and starts Claude Code, help them:
 8. Run the backend: python server.py --host 127.0.0.1
 9. Run the frontend: cd frontend && npm run dev
 10. Open Chrome (mic only works in Chrome) to http://localhost:5173
-11. Click to enable audio, speak to JARVIS
+11. Click to enable audio, speak to EDITH
 
 **The certs are required for the dev-server workflow**, despite `server.py`
 treating them as optional. `server.py` serves HTTPS only when `cert.pem` and
@@ -42,12 +42,12 @@ this presents as "the UI is up but nothing works" rather than as an error.
 - **Communication**: WebSocket (JSON messages + binary audio)
 - **AI**: a long-lived Claude Code process (`brain.py`, Sonnet by default) on
   the user's subscription; no Anthropic API calls on the voice path
-- **TTS**: Fish Audio with JARVIS voice model
+- **TTS**: Fish Audio with EDITH voice model
 - **System**: AppleScript for Terminal and Chrome integration
 - **Runs**: every Claude Code execution goes through one recorded pipeline —
   `run_store.py` (SQLite) + `run_executor.py`, surfaced at `/api/runs`,
   `/ws/runs`, and the `/dashboard` UI
-- **Internal tool channel**: the brain reaches JARVIS's tools (session
+- **Internal tool channel**: the brain reaches EDITH's tools (session
   listing, steering, etc.) via a stdio MCP child that forwards
   `tools/call` to `POST /internal/tool` over loopback HTTP, bearing the
   token from `data_paths.ensure_tool_token()`.
@@ -56,13 +56,13 @@ this presents as "the UI is up but nothing works" rather than as an error.
   lesson by the outcomes of the runs it rode along with against runs in the
   same projects without it (`learning_store.baseline`), merges lessons into
   strategies, and writes and repairs Python skills under sandboxed tests
-  (`sandbox.py`). State is `learning_store.py` (SQLite, in jarvis.db).
+  (`sandbox.py`). State is `learning_store.py` (SQLite, in edith.db).
   The local model only ever proposes: nothing it writes is used until the
   user approves it, except run lessons on trial under
-  `JARVIS_LEARNING_AUTO_APPLY` that pass `looks_risky`
+  `EDITH_LEARNING_AUTO_APPLY` that pass `looks_risky`
 - **The web boundary** (`web_auth.py`): one ASGI gate above the router.
   Every WebSocket handshake and every state-changing request must carry
-  either an `Origin` JARVIS serves from (localhost/127.0.0.1/[::1] on the
+  either an `Origin` EDITH serves from (localhost/127.0.0.1/[::1] on the
   API port or Vite's) or that same tool token. The browser needs no setup —
   it is same-origin through Vite's proxy, so it sends the `Origin` itself.
   There is no CORS: same-origin needs none, and sending none is what stops
@@ -70,7 +70,7 @@ this presents as "the UI is up but nothing works" rather than as an error.
   carries no `Origin` to check). The `Host` header IS checked on every
   request including reads, because DNS rebinding is the way around "no
   CORS". `--host` defaults to `127.0.0.1`; `0.0.0.0` still works and warns,
-  and then needs `JARVIS_ALLOWED_ORIGINS`.
+  and then needs `EDITH_ALLOWED_ORIGINS`.
 
 ## The Run Pipeline
 Nothing spawns Claude Code outside `RunExecutor`. Two invariants govern it:
@@ -93,10 +93,10 @@ arbitrary LLM and file content, so everything goes through
 - `server.py` — Main server, WebSocket handler, HTTP API, action system
 - `brain.py` — The voice brain: one long-lived `claude -p` process on the
   user's Claude subscription, fed over stdin as stream-json
-- `jarvis_mcp.py` — Stdio MCP server exposing JARVIS's tools to the brain;
+- `edith_mcp.py` — Stdio MCP server exposing EDITH's tools to the brain;
   forwards `tools/call` to `POST /internal/tool`
 - `speech.py` — Sentence splitting and the scheduler that owns every
-  utterance JARVIS speaks
+  utterance EDITH speaks
 - `tts.py` — Fish Audio synthesis, one request per sentence chunk
 - `frontend/src/orb.ts` — Three.js particle orb visualization
 - `frontend/src/voice.ts` — Web Speech API + audio playback
@@ -108,7 +108,7 @@ arbitrary LLM and file content, so everything goes through
 - `stream_parser.py` — Pure parsing of the stream-json output (no I/O)
 - `builds.py` — The spec/brief/plan pipeline behind real, phased,
   multi-session builds (see "The Run Pipeline" above)
-- `specs.py` — The review surface: reads back what JARVIS proposed and what a
+- `specs.py` — The review surface: reads back what EDITH proposed and what a
   build produced
 - `projects_view.py` — The Projects tab: a read-only JOIN over runs,
   sessions, plans and the repo, by project
@@ -119,7 +119,7 @@ arbitrary LLM and file content, so everything goes through
   it a keystroke (needs Accessibility)
 - `notifier.py` — macOS notification fallback when no browser tab is
   connected to speak through
-- `jarvis_memory.py` — Long-term memory: a folder of plain Markdown files the
+- `edith_memory.py` — Long-term memory: a folder of plain Markdown files the
   user can read and edit directly, not a database
 - `usage_store.py` — Tracks the subscription's five-hour / seven-day
   rate-limit usage (there is no spend to report — see brain.py)
@@ -130,7 +130,7 @@ arbitrary LLM and file content, so everything goes through
 - `actions.py` — System actions (Terminal, Chrome) via AppleScript
 - `browser.py` — Playwright. Only the headless half is live (`read_page`,
   `capture_page`, behind `read_page` / `look_at_page`); the headful
-  `JarvisBrowser` search/research class is reachable from nothing but
+  `EdithBrowser` search/research class is reachable from nothing but
   `tests/test_browser_integration.py`
 - `screen.py` — Seeing the Mac itself: the window list (`osascript`) and one
   downscaled `screencapture` the brain sees as an MCP image block. Captured
@@ -144,7 +144,7 @@ arbitrary LLM and file content, so everything goes through
   gone. Left in place only because a test pins it
 - `local_llm.py` — The learning system's model: OpenAI-compatible chat over
   httpx (Ollama, LM Studio, llama.cpp, vLLM). Off unless
-  `JARVIS_LOCAL_LLM_MODEL` is set
+  `EDITH_LOCAL_LLM_MODEL` is set
 - `sandbox.py` — Runs evaluated code and learned skills in a
   `python -I -S -X utf8` child: scrubbed env, timeout, rlimits on POSIX and a
   one-process Job Object on Windows. Makes mistakes cheap; it is NOT a
@@ -165,52 +165,52 @@ do not treat `git log` as their backup.
 
 Note that `docs/superpowers/specs` and `docs/superpowers/plans` are still a
 live convention: `builds.py` and `specs.py` create them **inside the projects
-JARVIS builds**. It is only this repository's own copies that are gone.
+EDITH builds**. It is only this repository's own copies that are gone.
 
 ## Environment Variables
 - `ANTHROPIC_API_KEY` — **read by nothing.** Not asked for in setup, not read
-  by any module, and the `anthropic` SDK is not a dependency: JARVIS's brain
+  by any module, and the `anthropic` SDK is not a dependency: EDITH's brain
   and every spawned run go through your Claude Code subscription login.
   `claude_env.child_env()` scrubs every `ANTHROPIC_*` variable from every
   spawned Claude Code child (brain and run pipeline alike) so the CLI can
   never bill an API key instead, and `preflight.py`'s `anthropic_key_leftover`
   check warns you if one is sitting in your `.env` — that is the only place
   the name appears in live code.
-- `JARVIS_BRAIN_MODEL` (optional, default `sonnet`) — model for the brain,
+- `EDITH_BRAIN_MODEL` (optional, default `sonnet`) — model for the brain,
   always passed explicitly as `--model`
-- `JARVIS_BRAIN_AUTOSTART` (optional, default `1`) — `0` builds the brain but
+- `EDITH_BRAIN_AUTOSTART` (optional, default `1`) — `0` builds the brain but
   never spawns it (every test sets this)
-- `JARVIS_MUTE_MIC_DURING_SPEECH` (optional, default false) — fallback if echo
+- `EDITH_MUTE_MIC_DURING_SPEECH` (optional, default false) — fallback if echo
   rejection is not enough with a given microphone
 - `FISH_API_KEY` (required) — Fish Audio TTS
 - `FISH_VOICE_ID` (optional) — Voice model ID
-- `USER_NAME` (optional) — Your name for JARVIS to use
-- `JARVIS_DATA_DIR` (optional) — Where JARVIS writes everything: the SQLite
+- `USER_NAME` (optional) — Your name for EDITH to use
+- `EDITH_DATA_DIR` (optional) — Where EDITH writes everything: the SQLite
   database, memory Markdown, usage.json, the tool token. Defaults to `data/`
   (`data_paths.py`). Set it to run an isolated instance without touching live
   data — the test suite gives every test a fresh one this way.
-- `JARVIS_SKIP_PERMISSIONS` (optional) — Defaults to true; passes
+- `EDITH_SKIP_PERMISSIONS` (optional) — Defaults to true; passes
   `--dangerously-skip-permissions` to spawned runs, which have no TTY to
   answer a permission prompt
 - `WEATHER_LOCATION_LABEL` / `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` /
   `WEATHER_UNIT` (all optional) — override the auto-detected (public-IP)
   weather location and units
-- `JARVIS_LOCAL_LLM_MODEL` (optional) — turns learning on; the model name on
-  the local server. `JARVIS_LOCAL_LLM_URL` (default
-  `http://127.0.0.1:11434/v1`), `JARVIS_LOCAL_LLM_API_KEY`,
-  `JARVIS_LOCAL_LLM_TIMEOUT` (default 120s) go with it
-- `JARVIS_LEARNING_AUTO_APPLY` (optional, default off) — put reflected run
+- `EDITH_LOCAL_LLM_MODEL` (optional) — turns learning on; the model name on
+  the local server. `EDITH_LOCAL_LLM_URL` (default
+  `http://127.0.0.1:11434/v1`), `EDITH_LOCAL_LLM_API_KEY`,
+  `EDITH_LOCAL_LLM_TIMEOUT` (default 120s) go with it
+- `EDITH_LEARNING_AUTO_APPLY` (optional, default off) — put reflected run
   lessons on trial without approval, and adopt improved versions of approved
   skills that pass their full suite and gain no new module. Brain lessons and
   new skills always wait for the user
-- `JARVIS_ALLOWED_ORIGINS` (optional) — extra origins the web boundary
+- `EDITH_ALLOWED_ORIGINS` (optional) — extra origins the web boundary
   accepts, comma-separated. Only needed when the page is opened at an
-  address JARVIS does not serve from itself (a LAN IP, a tunnel). Their
+  address EDITH does not serve from itself (a LAN IP, a tunnel). Their
   host names are also what the `Host` check accepts, so a `.local` or
   tailscale name has to be listed here to work at all
-- `JARVIS_DEBUG_DOCS` (optional, default off) — serve `/docs`, `/redoc` and
+- `EDITH_DEBUG_DOCS` (optional, default off) — serve `/docs`, `/redoc` and
   `/openapi.json`. That console has a "Try it out" button on every route
-- `JARVIS_ENV_FILE` (optional) — where the settings endpoints read and write
+- `EDITH_ENV_FILE` (optional) — where the settings endpoints read and write
   `.env`. Defaults to the repo's own; the test suite redirects it so no test
   can rewrite the developer's real configuration
 
@@ -234,14 +234,14 @@ Everything else uses fakes at the subprocess seam — `screencapture`, `sips`,
 needs the network, a real window, or a real `claude`, mark it.
 
 ## Conventions
-- JARVIS personality: British butler, dry wit, economy of language
+- EDITH personality: calm, precise AI (after the one in Spider-Man: Far From Home); replies in Korean, never says "sir"; economy of language
 - Max 1-2 sentences per voice response
-- The brain reaches JARVIS's capabilities as MCP tools (`jarvis_mcp.py` ->
+- The brain reaches EDITH's capabilities as MCP tools (`edith_mcp.py` ->
   `/internal/tool`), not by parsing `[ACTION:X]` tags out of its reply — that
   tag machinery is gone in full, including the last handler (`_execute_browse`),
   which lost its caller with the voice dispatch chain
 - AppleScript for Terminal and Chrome control (no OAuth needed)
 - SQLite for runs, run events, usage and learning (`run_store.py`,
   `usage_store.py`, `learning_store.py`);
-  long-term memory is plain Markdown files instead (`jarvis_memory.py`) —
+  long-term memory is plain Markdown files instead (`edith_memory.py`) —
   the user edits it directly, so it is never a database

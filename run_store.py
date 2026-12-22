@@ -12,7 +12,7 @@ from contextlib import closing
 
 from data_paths import db_path
 
-log = logging.getLogger("jarvis.run_store")
+log = logging.getLogger("edith.run_store")
 
 
 class RunStatus:
@@ -101,7 +101,7 @@ def init_db() -> None:
         conn.commit()
 
         # `CREATE TABLE IF NOT EXISTS` never alters a table that already
-        # exists, so a live jarvis.db predating a column needs an explicit
+        # exists, so a live edith.db predating a column needs an explicit
         # backfill. Same PRAGMA-table_info-then-ALTER pattern as
         # migrations/001_dispatches_to_runs.py.
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(runs)")}
@@ -141,7 +141,7 @@ def all_run_ids() -> set[str]:
 
     A run id is ALSO the Claude Code session id: `run_executor._command`
     passes it as `--session-id`. That makes this the exact set of roster
-    sessions JARVIS started himself, which is what lets the voice path tell
+    sessions EDITH started himself, which is what lets the voice path tell
     its own one-shot runs apart from the user's real conversations.
     """
     with closing(_connect()) as conn:

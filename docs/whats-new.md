@@ -1,14 +1,14 @@
-# What changed, against the original JARVIS
+# What changed, against the original EDITH
 
-This is not the old JARVIS with features bolted
+This is not the old EDITH with features bolted
 on; the thing at the centre was replaced.
 
-This file exists so JARVIS can answer "how are you different now?" out loud.
+This file exists so EDITH can answer "how are you different now?" out loud.
 Keep it accurate: he reads it, and he will say what it says.
 
 ---
 
-## The one that changes everything: whose Claude is JARVIS
+## The one that changes everything: whose Claude is EDITH
 
 **Public:** an Anthropic API client. `requirements.txt` installs the
 `anthropic` SDK, `.env.example` demands an `ANTHROPIC_API_KEY`, and every
@@ -28,9 +28,9 @@ The honest cost question stopped being "how many dollars" and became "how much
 of my five-hour and seven-day windows is gone", which is what the Usage tab
 answers.
 
-## JARVIS stopped being a voice and became a foreman
+## EDITH stopped being a voice and became a foreman
 
-Public JARVIS answers questions and can fire off actions. This one runs work
+Public EDITH answers questions and can fire off actions. This one runs work
 and watches it:
 
 - **A conversation is the design phase.** He brainstorms one question at a

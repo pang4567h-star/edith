@@ -1,10 +1,10 @@
-# stop_jarvis.ps1 -- stops the JARVIS backend (8340) and front end (5173).
+# stop_edith.ps1 -- stops the EDITH backend (8340) and front end (5173).
 #
-# Tree-kills each PID start_jarvis.ps1 recorded and, in case a PID file is
+# Tree-kills each PID start_edith.ps1 recorded and, in case a PID file is
 # stale, whatever python/node process is listening on those two ports (npm runs
 # Vite as a child; the server runs the brain and Claude Code as children).
 
-$state = Join-Path $env:LOCALAPPDATA 'JARVIS\launcher'
+$state = Join-Path $env:LOCALAPPDATA 'EDITH\launcher'
 $ids = @()
 foreach ($name in 'frontend', 'server') {
     $pidFile = Join-Path $state "$name.pid"

@@ -29,7 +29,7 @@ ROOT = Path(__file__).parent.parent
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -81,8 +81,8 @@ def test_is_casual_question_survives():
 
 def test_no_sentinel_string_remains():
     text = (ROOT / "actions.py").read_text()
-    assert "JARVIS TASK COMPLETE" not in text
-    assert "JARVIS TASK COMPLETE" not in (ROOT / "server.py").read_text()
+    assert "EDITH TASK COMPLETE" not in text
+    assert "EDITH TASK COMPLETE" not in (ROOT / "server.py").read_text()
 
 
 def test_active_session_json_not_referenced():
@@ -186,7 +186,7 @@ def test_task_request_model_gone(env):
 
 def test_tasks_routes_are_gone(api):
     """POST /api/tasks defaulted working_dir to "." and spawned Claude with
-    --dangerously-skip-permissions inside the jarvis repo itself, with none of
+    --dangerously-skip-permissions inside the edith repo itself, with none of
     the guards /api/runs applies. The whole alias is removed."""
     c, store, fake = api
     assert c.get("/api/tasks").status_code == 404
@@ -212,23 +212,23 @@ def test_no_tasks_or_fix_self_references_remain():
 
 
 # ---------------------------------------------------------------------------
-# JARVIS_SYSTEM_PROMPT / generate_response / handle_research — the dead
+# EDITH_SYSTEM_PROMPT / generate_response / handle_research — the dead
 # keyword-era LLM path. `_handle_utterance` -> `brain_instance.turn()` -> the
 # MCP tool channel is the only live conversational path now, but
-# JARVIS_SYSTEM_PROMPT described abilities (screen, calendar, mail, notes)
+# EDITH_SYSTEM_PROMPT described abilities (screen, calendar, mail, notes)
 # the brain does not have. During the milestone-1 live test the user caught
-# JARVIS overclaiming exactly these — this text was inert but one
+# EDITH overclaiming exactly these — this text was inert but one
 # copy-paste from lying to the user again.
 # ---------------------------------------------------------------------------
 
-def test_jarvis_system_prompt_and_generate_response_gone(env):
-    assert not hasattr(env, "JARVIS_SYSTEM_PROMPT")
+def test_edith_system_prompt_and_generate_response_gone(env):
+    assert not hasattr(env, "EDITH_SYSTEM_PROMPT")
     assert not hasattr(env, "generate_response")
     assert not hasattr(env, "handle_research")
 
 
 def test_generate_response_only_helpers_gone(env):
-    """These existed only to build JARVIS_SYSTEM_PROMPT's context slots for
+    """These existed only to build EDITH_SYSTEM_PROMPT's context slots for
     generate_response. Once generate_response went, nothing else called
     them (format_runs_for_prompt is the one sibling helper that survives —
     it has its own direct test coverage below)."""
@@ -247,9 +247,9 @@ def test_format_runs_for_prompt_survives(env):
 
 def test_no_overclaimed_capability_strings_remain():
     """Guard against the exact class of bug that caused the M1 failure:
-    JARVIS_SYSTEM_PROMPT told the user JARVIS could see their screen and
+    EDITH_SYSTEM_PROMPT told the user EDITH could see their screen and
     read their calendar, mail, and notes autonomously — reactivating any of
-    that text (even outside JARVIS_SYSTEM_PROMPT by name) would reintroduce
+    that text (even outside EDITH_SYSTEM_PROMPT by name) would reintroduce
     the overclaim."""
     text = (ROOT / "server.py").read_text()
     banned_phrases = (
@@ -258,7 +258,7 @@ def test_no_overclaimed_capability_strings_remain():
         "You CAN read {user_name}'s calendar",
         "You CAN read {user_name}'s email",
         "You CAN read Apple Notes and create NEW notes",
-        "JARVIS_SYSTEM_PROMPT",
+        "EDITH_SYSTEM_PROMPT",
     )
     for phrase in banned_phrases:
         assert phrase not in text, f"overclaim text reintroduced: {phrase!r}"
@@ -266,10 +266,10 @@ def test_no_overclaimed_capability_strings_remain():
 
 def test_no_module_level_string_claims_screen_calendar_mail_or_notes():
     """Broader net than the exact-phrase check above: scan every string
-    literal in server.py (not just JARVIS_SYSTEM_PROMPT's old contents) for
+    literal in server.py (not just EDITH_SYSTEM_PROMPT's old contents) for
     a first-person capability claim about screen/calendar/mail/notes access.
     A live, honest string like a docstring naming these subsystems is fine;
-    what must never come back is "you/JARVIS CAN <verb> ... screen/calendar/
+    what must never come back is "you/EDITH CAN <verb> ... screen/calendar/
     mail/notes"."""
     import ast
     import re
@@ -291,7 +291,7 @@ def test_no_module_level_string_claims_screen_calendar_mail_or_notes():
 # the [ACTION:X] tag machinery.
 #
 # This is not tidiness. `_do_screen_lookup`, `_do_calendar_lookup` and
-# `_do_mail_lookup` implemented, in code, exactly the capabilities JARVIS's
+# `_do_mail_lookup` implemented, in code, exactly the capabilities EDITH's
 # persona says he does NOT have — and during the milestone-1 live test he
 # overclaimed those very three. A dead implementation sitting next to an
 # honest prompt is an invitation to reconnect it; the prompt text was removed
@@ -355,7 +355,7 @@ def test_server_no_longer_imports_the_screen_calendar_and_mail_readers_it_droppe
         assert name not in server_text, f"{name} is bound in server.py again"
 
     # `open_terminal` is a live capability again — `open_in_terminal` is how
-    # JARVIS puts the user in a project's directory — but it is reached
+    # EDITH puts the user in a project's directory — but it is reached
     # through the `actions` namespace, never bound as a bare module-level
     # name the way the deleted lookups were.
     import server as server_module
@@ -366,7 +366,7 @@ def test_server_no_longer_imports_the_screen_calendar_and_mail_readers_it_droppe
 
 def test_no_action_tag_is_emitted_or_parsed_any_more():
     """The [ACTION:X] protocol is gone end to end. Its emitter
-    (JARVIS_SYSTEM_PROMPT/generate_response) went in the previous batch, its
+    (EDITH_SYSTEM_PROMPT/generate_response) went in the previous batch, its
     parser and router go in this one, and nothing left in the server writes a
     tag or looks for one."""
     text = (ROOT / "server.py").read_text()

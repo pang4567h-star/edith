@@ -321,7 +321,7 @@ canvas{display:block}</style>
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
 
-  // A stand-in for the AnalyserNode `voice.ts` hands the orb while JARVIS
+  // A stand-in for the AnalyserNode `voice.ts` hands the orb while EDITH
   // speaks. Same shape (frequencyBinCount + getByteFrequencyData), same
   // fftSize-256 bin count, same 0.8 smoothing; the spectrum is computed from
   // the frame clock instead of arriving from Fish Audio. Every component is a
@@ -632,7 +632,7 @@ async def main() -> None:
     print(f"start time {start:.2f}s — seam drift {cost:.1f}px, "
           f"against {naive:.1f}px starting at t=0")
 
-    tmp = cfg.frames_dir or pathlib.Path(tempfile.mkdtemp(prefix="jarvis-orb-"))
+    tmp = cfg.frames_dir or pathlib.Path(tempfile.mkdtemp(prefix="edith-orb-"))
     tmp.mkdir(parents=True, exist_ok=True)
     print(f"frames -> {tmp}")
 

@@ -16,7 +16,7 @@ def wired(monkeypatch, tmp_path):
     on a busy machine — flaky in both directions", so liveness is pinned
     explicitly rather than left to chance.
     """
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(sw, "pid_alive", lambda pid: True)
     import importlib
     import server as server_module
@@ -287,7 +287,7 @@ def test_list_sessions_filter_keeps_detailed_behaviour(wired):
 # ---------------------------------------------------------------------------
 # Review finding 2: "input needed" (and any future reason) must phrase
 # grammatically, and an unrecognised reason must still be treated as
-# something JARVIS can attempt over the socket.
+# something EDITH can attempt over the socket.
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("reason,expected", [

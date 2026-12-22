@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 @pytest.fixture
 def store(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import usage_store
@@ -106,7 +106,7 @@ def test_a_genuine_zero_survives(store):
 
 def test_it_survives_a_process_restart(store, monkeypatch):
     store.record(LIVE_EVENT, now=1788100000.0)
-    importlib.reload(store)                       # a new JARVIS process
+    importlib.reload(store)                       # a new EDITH process
     assert _window(store.snapshot(now=1788100000.0), "seven_day")["utilization"] == 78.0
 
 

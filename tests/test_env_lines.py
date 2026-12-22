@@ -5,11 +5,11 @@ of the file splits it with `str.splitlines()`, which splits on ten. The gap
 was a one-request exploit, confirmed against a live server:
 
     POST /api/settings/preferences
-    {"user_name": "Tony\\x0bJARVIS_CLAUDE_PATH=/tmp/evil", "honorific": "sir"}
+    {"user_name": "Tony\\x0bEDITH_CLAUDE_PATH=/tmp/evil", "honorific": "sir"}
     -> 200
-    _read_env() -> {..., 'JARVIS_CLAUDE_PATH': '/tmp/evil'}
+    _read_env() -> {..., 'EDITH_CLAUDE_PATH': '/tmp/evil'}
 
-`JARVIS_CLAUDE_PATH` is the binary the brain is spawned from, and
+`EDITH_CLAUDE_PATH` is the binary the brain is spawned from, and
 `POST /api/restart` is one call away.
 
 The class of input here is not "the newline" and it is not "these eleven
@@ -39,7 +39,7 @@ DASHBOARD_ORIGIN = "http://localhost:5173"
 SEPARATORS = sorted(chr(c) for c in range(0x110000)
                     if ("a" + chr(c) + "b").splitlines() != ["a" + chr(c) + "b"])
 
-PAYLOAD = "JARVIS_CLAUDE_PATH=/tmp/evil"
+PAYLOAD = "EDITH_CLAUDE_PATH=/tmp/evil"
 
 
 def _ids(sep: str) -> str:
@@ -48,8 +48,8 @@ def _ids(sep: str) -> str:
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_PORT", "8340")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_PORT", "8340")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -82,7 +82,7 @@ def test_the_reader_really_does_split_on_it(env, sep):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"USER_NAME=Tony{sep}{PAYLOAD}\n")
     _lines, parsed = server._read_env()
-    assert parsed.get("JARVIS_CLAUDE_PATH") == "/tmp/evil", (hex(ord(sep)),
+    assert parsed.get("EDITH_CLAUDE_PATH") == "/tmp/evil", (hex(ord(sep)),
                                                              parsed)
 
 
@@ -102,7 +102,7 @@ def test_no_separator_smuggles_a_setting_through_the_keys_endpoint(env, sep):
                headers={"Origin": DASHBOARD_ORIGIN})
     assert r.status_code == 400, (hex(ord(sep)), r.text)
     _lines, parsed = server._read_env()
-    assert "JARVIS_CLAUDE_PATH" not in parsed, (hex(ord(sep)), parsed)
+    assert "EDITH_CLAUDE_PATH" not in parsed, (hex(ord(sep)), parsed)
 
 
 @pytest.mark.parametrize("sep", SEPARATORS, ids=_ids)
@@ -114,7 +114,7 @@ def test_no_separator_smuggles_a_setting_through_the_preferences_endpoint(
                headers={"Origin": DASHBOARD_ORIGIN})
     assert r.status_code == 400, (hex(ord(sep)), r.text)
     _lines, parsed = server._read_env()
-    assert "JARVIS_CLAUDE_PATH" not in parsed, (hex(ord(sep)), parsed)
+    assert "EDITH_CLAUDE_PATH" not in parsed, (hex(ord(sep)), parsed)
 
 
 @pytest.mark.parametrize("sep", SEPARATORS, ids=_ids)
@@ -126,7 +126,7 @@ def test_the_honorific_goes_through_the_same_gate(env, sep):
                json={"user_name": "Tony", "honorific": f"sir{sep}{PAYLOAD}"},
                headers={"Origin": DASHBOARD_ORIGIN})
     assert r.status_code == 400, (hex(ord(sep)), r.text)
-    assert "JARVIS_CLAUDE_PATH" not in server._read_env()[1]
+    assert "EDITH_CLAUDE_PATH" not in server._read_env()[1]
 
 
 def test_the_crlf_pair_is_refused(env):

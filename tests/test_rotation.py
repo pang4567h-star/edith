@@ -119,7 +119,7 @@ async def test_a_rotation_cannot_race_a_turn(tmp_path):
 @pytest.mark.asyncio
 async def test_a_failed_standby_leaves_the_current_brain_serving(tmp_path, monkeypatch):
     """If the replacement will not start, keep the one that works rather than
-    leaving JARVIS mute."""
+    leaving EDITH mute."""
     marker = tmp_path / "die-once"
     monkeypatch.setenv("FAKE_BRAIN_DIE_ONCE", str(marker))
     b = brain.Brain(_config(tmp_path, context_budget=10))
@@ -143,7 +143,7 @@ async def test_a_failed_standby_leaves_the_current_brain_serving(tmp_path, monke
 
 @pytest.mark.asyncio
 async def test_a_failed_rotation_never_announces_a_dead_brain(tmp_path, monkeypatch):
-    """`failed` makes JARVIS say its language systems are down and refuse every
+    """`failed` makes EDITH say its language systems are down and refuse every
     turn. A rotation that could not spawn has a working brain to fall back on,
     so it must never raise that verdict — even when the binary has gone."""
     b = brain.Brain(_config(tmp_path, context_budget=10))
@@ -321,7 +321,7 @@ def test_the_budget_defaults_and_reads_the_environment(tmp_path, monkeypatch):
     assert brain.BrainConfig(home=tmp_path).context_budget == 120000
     assert brain.BrainConfig(home=tmp_path).max_turns_before_forced_rotation == 10
     assert brain.BrainConfig.from_env(tmp_path).context_budget == 120000
-    monkeypatch.setenv("JARVIS_BRAIN_CONTEXT_BUDGET", "25000")
+    monkeypatch.setenv("EDITH_BRAIN_CONTEXT_BUDGET", "25000")
     assert brain.BrainConfig.from_env(tmp_path).context_budget == 25000
 
 

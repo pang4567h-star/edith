@@ -34,7 +34,7 @@ import re
 import shutil
 from dataclasses import dataclass, field
 
-log = logging.getLogger("jarvis.gh")
+log = logging.getLogger("edith.gh")
 
 # One `gh` call. An unauthenticated or rate-limited `gh` fails on its own in
 # well under a second (measured: 0.4s for `Bad credentials (HTTP 401)`), so
@@ -46,7 +46,7 @@ GH_CALL_TIMEOUT = 5.0
 # ambiguity, few enough to say out loud.
 SEARCH_LIMIT = 5
 
-# How many of them JARVIS names when he asks which one.
+# How many of them EDITH names when he asks which one.
 NAMES_WHEN_ASKING = 3
 
 # The top of a README, for "what IS this?". The tool result is capped at 1,500
@@ -57,7 +57,7 @@ README_CHARS = 700
 
 # GitHub's own grammar for the two halves of a full name. Everything that
 # reaches a header line is matched against this, so a name can never carry a
-# quote, a newline or an angle bracket into text the brain reads as JARVIS's
+# quote, a newline or an angle bracket into text the brain reads as EDITH's
 # own (the `<title>` that wrote its own untrusted wrapper is the reason).
 #
 # No `^`, no `$`, and used ONLY with `fullmatch`. Python's `$` matches before

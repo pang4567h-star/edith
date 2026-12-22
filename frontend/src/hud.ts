@@ -1,5 +1,5 @@
 /**
- * JARVIS — circular HUD visualization (2D canvas).
+ * EDITH — circular HUD visualization (2D canvas).
  *
  * A drop-in replacement for the particle orb: same `Orb` interface, plus a
  * microphone level. Concentric rotating rings around a glowing core with the
@@ -23,7 +23,7 @@ const PALETTES: Record<OrbState, Palette> = {
   compacting: { main: "120, 140, 220", glow: "90, 100, 200",  dim: "50, 60, 120",  speed: 0.2 },
 };
 
-export function createHud(canvas: HTMLCanvasElement, label = "JARVIS"): Hud {
+export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
   const ctx = canvas.getContext("2d")!;
   let destroyed = false;
   let state: OrbState = "idle";

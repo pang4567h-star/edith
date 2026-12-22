@@ -1,4 +1,4 @@
-"""JARVIS's own runs are not the user's conversations.
+"""EDITH's own runs are not the user's conversations.
 
 Every `spawn_run` starts a `claude -p` process, and that process registers in
 the Claude Code roster like anything else. Measured live, after two runs on
@@ -13,7 +13,7 @@ neither anything he was doing.
 
 The correlation is exact rather than a guess: `run_executor._command` passes
 the run id to the CLI as `--session-id`, so a roster session whose id is a
-row in `runs` IS a run JARVIS started. Run ids are UUID4s this process
+row in `runs` IS a run EDITH started. Run ids are UUID4s this process
 minted, so nothing else can collide with one.
 """
 
@@ -26,8 +26,8 @@ import session_watch
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -130,7 +130,7 @@ def test_a_real_conversation_finishing_is_still_announced(wired, monkeypatch):
 
 
 def test_run_status_still_reports_on_runs(wired, monkeypatch):
-    """Runs are hidden from the CONVERSATION view, not from JARVIS."""
+    """Runs are hidden from the CONVERSATION view, not from EDITH."""
     server, store = wired
     run_id = store.create_run("build", "tony-starks-website", "/tmp/tsw",
                               "voice")
@@ -172,7 +172,7 @@ def _client(server, watcher):
     """
     from fastapi.testclient import TestClient
     # An Origin the dashboard itself would send: the app refuses a WebSocket
-    # that did not come from a page JARVIS serves.
+    # that did not come from a page EDITH serves.
     c = TestClient(server.app, headers={"origin": "http://localhost:5173"})
     c.__enter__()
     server.session_watcher = watcher
@@ -180,7 +180,7 @@ def _client(server, watcher):
     return c
 
 
-def test_api_sessions_does_not_serve_jarvis_own_runs(wired):
+def test_api_sessions_does_not_serve_edith_own_runs(wired):
     """The reviewer's reproduction: a run id came back from /api/sessions."""
     server, store = wired
     run_id = store.create_run("build", "tony-starks-website", "/tmp/tsw",

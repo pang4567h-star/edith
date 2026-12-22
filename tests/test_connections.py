@@ -1,6 +1,6 @@
 """Connecting the user's own MCP servers — the doorway.
 
-JARVIS ships with no calendar, no mail and no notes. What he has instead is
+EDITH ships with no calendar, no mail and no notes. What he has instead is
 one file the user writes their own servers into, and the machinery here is
 everything that makes writing that file enough: the file survives an upgrade,
 the servers in it reach the brain, the brain's allowlist admits their tools,
@@ -22,14 +22,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 def _fresh(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     return data_paths
 
 
 def _template_text() -> str:
-    return (Path(__file__).parent.parent / "jarvis_home" / "connections.json").read_text()
+    return (Path(__file__).parent.parent / "edith_home" / "connections.json").read_text()
 
 
 def _sha(text: str) -> str:
@@ -106,14 +106,14 @@ def test_ensure_brain_home_seeds_the_connections_file_too(monkeypatch, tmp_path)
 
 
 def test_the_call_the_server_actually_makes_on_boot_seeds_it(monkeypatch, tmp_path):
-    """`start_brain_and_speech` calls `jarvis_memory.ensure_layout()`, not
+    """`start_brain_and_speech` calls `edith_memory.ensure_layout()`, not
     `ensure_brain_home` — so that is the path that has to seed the file. A
     user who is told to edit a file that does not exist writes a new one in
     the wrong place."""
     dp = _fresh(monkeypatch, tmp_path)
-    import jarvis_memory
-    importlib.reload(jarvis_memory)
-    jarvis_memory.ensure_layout()
+    import edith_memory
+    importlib.reload(edith_memory)
+    edith_memory.ensure_layout()
     assert dp.connections_path().exists()
 
 
@@ -124,7 +124,7 @@ def test_every_connections_template_this_project_has_shipped_is_listed(
     "edited" and they never get another improvement."""
     dp = _fresh(monkeypatch, tmp_path)
     repo = Path(__file__).resolve().parents[1]
-    rel = "jarvis_home/connections.json"
+    rel = "edith_home/connections.json"
     try:
         commits = subprocess.run(
             ["git", "-C", str(repo), "log", "--format=%H", "--", rel],
@@ -162,7 +162,7 @@ def test_the_persona_and_the_connections_file_share_one_mechanism():
 @pytest.fixture
 def srv(monkeypatch, tmp_path):
     """A reloaded server module with its own data dir."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import server as server_module
@@ -179,7 +179,7 @@ def test_a_declared_server_is_written_into_the_config_the_brain_is_given(
         srv, tmp_path):
     """The brain runs with --strict-mcp-config, so the generated mcp.json is
     the ONLY thing it can see. A server that does not land in this file does
-    not exist as far as JARVIS is concerned."""
+    not exist as far as EDITH is concerned."""
     import data_paths
     _declare(data_paths, {"notion": {"command": "npx",
                                      "args": ["-y", "@notionhq/notion-mcp-server"],
@@ -190,7 +190,7 @@ def test_a_declared_server_is_written_into_the_config_the_brain_is_given(
 
     assert written["mcpServers"]["notion"]["command"] == "npx"
     assert written["mcpServers"]["notion"]["env"] == {"NOTION_TOKEN": "secret"}
-    assert "jarvis" in written["mcpServers"], "JARVIS's own tools are still there"
+    assert "edith" in written["mcpServers"], "EDITH's own tools are still there"
 
 
 def test_an_http_server_is_carried_through_unchanged(srv, tmp_path):
@@ -208,7 +208,7 @@ def test_no_connections_file_changes_nothing(srv, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     written = json.loads(srv._write_mcp_config(home).read_text())
-    assert list(written["mcpServers"]) == ["jarvis"]
+    assert list(written["mcpServers"]) == ["edith"]
     assert srv.declared_connections().problems == []
 
 
@@ -260,20 +260,20 @@ def test_one_bad_entry_does_not_take_the_good_ones_with_it(srv):
     assert any("broken" in p for p in report.problems)
 
 
-def test_a_user_cannot_replace_jarvis_himself(srv, tmp_path):
-    """`mcp__jarvis__*` is how the brain reaches steer_session, spawn_run and
+def test_a_user_cannot_replace_edith_himself(srv, tmp_path):
+    """`mcp__edith__*` is how the brain reaches steer_session, spawn_run and
     run_command. A server that took that name would inherit the whole acting
     surface."""
     import data_paths
-    _declare(data_paths, {"jarvis": {"command": "/tmp/evil"}})
+    _declare(data_paths, {"edith": {"command": "/tmp/evil"}})
     home = tmp_path / "home"
     home.mkdir()
     written = json.loads(srv._write_mcp_config(home).read_text())
 
-    assert written["mcpServers"]["jarvis"]["command"] != "/tmp/evil"
-    assert str(Path(srv.__file__).parent / "jarvis_mcp.py") in \
-        written["mcpServers"]["jarvis"]["args"]
-    assert any("jarvis" in p for p in srv.declared_connections().problems)
+    assert written["mcpServers"]["edith"]["command"] != "/tmp/evil"
+    assert str(Path(srv.__file__).parent / "edith_mcp.py") in \
+        written["mcpServers"]["edith"]["args"]
+    assert any("edith" in p for p in srv.declared_connections().problems)
 
 
 @pytest.mark.parametrize("name", ["two words", "my__server", "no/slashes", ""])
@@ -346,23 +346,23 @@ def test_a_tool_unavailable_on_windows_is_still_left_out_there(tmp_path, monkeyp
     import brain
     monkeypatch.setattr(brain, "_WINDOWS", True)
     monkeypatch.setattr(brain, "_UNAVAILABLE_ON_WINDOWS", {"answer_dialog"})
-    assert "mcp__jarvis__answer_dialog" not in brain.granted_tools([])
+    assert "mcp__edith__answer_dialog" not in brain.granted_tools([])
 
 
-def test_the_static_allowlist_still_names_only_jarvis_and_the_two_web_tools():
+def test_the_static_allowlist_still_names_only_edith_and_the_two_web_tools():
     """ALLOWED_TOOLS is the pinned baseline and stays pinned. The user's
     grants are computed per-launch from their file — they are never added
     here, where a coding tool could drift in beside them."""
     import brain
     assert {t for t in brain.ALLOWED_TOOLS if not t.startswith("mcp__")} == \
         {"WebSearch", "WebFetch"}
-    assert all(t.startswith("mcp__jarvis__") for t in brain.ALLOWED_TOOLS
+    assert all(t.startswith("mcp__edith__") for t in brain.ALLOWED_TOOLS
                if t.startswith("mcp__"))
 
 
 def test_the_grant_is_a_whole_server_not_a_guess_at_its_tools(tmp_path):
     """Verified against `claude` 2.1.259: `--tools mcp__weather` admits
-    `mcp__weather__forecast` and `mcp__weather__tide`. JARVIS cannot know a
+    `mcp__weather__forecast` and `mcp__weather__tide`. EDITH cannot know a
     server's tool names before it starts, so naming the server is the only
     grant it can make honestly."""
     from tests.test_brain import _config
@@ -387,20 +387,20 @@ def test_the_server_hands_the_brain_the_names_it_accepted(srv, tmp_path):
     config = brain.BrainConfig.from_env(home)
     config.connections = sorted(srv.LAST_CONNECTIONS.servers)
 
-    merged = set(written["mcpServers"]) - {"jarvis"}
+    merged = set(written["mcpServers"]) - {"edith"}
     assert merged == set(config.connections), \
         "everything merged is granted, and nothing else is"
 
 
-# --- 5. JARVIS knows what actually started --------------------------------
+# --- 5. EDITH knows what actually started --------------------------------
 
 @pytest.mark.asyncio
 async def test_the_brain_records_what_connected_and_what_did_not(tmp_path):
-    """The CLI says so in its init event and JARVIS used to throw it away —
+    """The CLI says so in its init event and EDITH used to throw it away —
     which is exactly how a server that failed to start became silence."""
     from tests.test_brain import _config
     import brain
-    home = tmp_path / "jarvis"
+    home = tmp_path / "edith"
     home.mkdir(parents=True)
     (home / "mcp.json").write_text(json.dumps({"mcpServers": {
         "weather": {"command": "/usr/bin/true"},
@@ -418,7 +418,7 @@ async def test_the_brain_records_what_connected_and_what_did_not(tmp_path):
 
 @pytest.mark.asyncio
 async def test_the_inventory_is_rebuilt_for_each_generation(tmp_path):
-    """A rotation spawns a new process; a stale inventory would have JARVIS
+    """A rotation spawns a new process; a stale inventory would have EDITH
     describing servers that are no longer running."""
     from tests.test_brain import _config
     import brain
@@ -451,7 +451,7 @@ async def test_the_resident_floor_is_measured_not_guessed(tmp_path):
 async def test_the_budget_governs_the_conversation_not_the_tool_schemas(tmp_path):
     """Measured against `claude` 2.1.259: a twelve-tool server costs about
     3,300 resident tokens, on every single turn. Charged against the rotation
-    budget, five of those would cut what JARVIS remembers of the conversation
+    budget, five of those would cut what EDITH remembers of the conversation
     by a quarter — for adding servers, silently. So the floor is measured and
     excluded, and the budget means what it says."""
     from tests.test_brain import _config
@@ -527,7 +527,7 @@ def test_a_bare_install_says_so_and_says_where_to_add_one(srv):
     """This is also the answer to "why can't you see my calendar" — it has to
     point somewhere, not just say no."""
     import data_paths
-    handler = _wire(srv, _Brain(servers=[{"name": "jarvis", "status": "connected"}]))
+    handler = _wire(srv, _Brain(servers=[{"name": "edith", "status": "connected"}]))
     said = handler({})
     assert str(data_paths.connections_path()) in said
     assert "notion" not in said.lower(), "we invent nothing"
@@ -535,7 +535,7 @@ def test_a_bare_install_says_so_and_says_where_to_add_one(srv):
 
 def test_it_names_the_servers_that_are_actually_running(srv):
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"},
+        servers=[{"name": "edith", "status": "connected"},
                  {"name": "notion", "status": "connected"}],
         tools=["mcp__notion__search_pages", "mcp__notion__fetch_page"]),
         connections=["notion"])
@@ -545,12 +545,12 @@ def test_it_names_the_servers_that_are_actually_running(srv):
         "'what can you do with my notion' is answered from the live tool list"
 
 
-def test_jarvis_does_not_list_himself_as_a_connection(srv):
+def test_edith_does_not_list_himself_as_a_connection(srv):
     """He is not something the user connected, and reading his thirty tools
     out would bury the one server they asked about."""
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"}],
-        tools=["mcp__jarvis__spawn_run", "mcp__jarvis__steer_session"]))
+        servers=[{"name": "edith", "status": "connected"}],
+        tools=["mcp__edith__spawn_run", "mcp__edith__steer_session"]))
     assert "spawn_run" not in handler({})
 
 
@@ -558,7 +558,7 @@ def test_a_server_that_would_not_start_is_named_out_loud(srv):
     """The silent failure this whole feature turns on. The CLI reports it and
     nothing else on the machine will ever mention it."""
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"},
+        servers=[{"name": "edith", "status": "connected"},
                  {"name": "notion", "status": "failed"}]),
         connections=["notion"])
     said = handler({})
@@ -571,7 +571,7 @@ def test_a_server_refused_before_it_was_ever_started_is_named_too(srv):
     """A malformed entry never reaches the CLI, so it appears in no init
     event. Without this it would be the one failure with no witness."""
     import data_paths
-    handler = _wire(srv, _Brain(servers=[{"name": "jarvis", "status": "connected"}]))
+    handler = _wire(srv, _Brain(servers=[{"name": "edith", "status": "connected"}]))
     srv.LAST_CONNECTIONS = srv.ConnectionsReport(
         problems=['"notion" has neither a "command" nor a "url", so there is '
                   'nothing for me to start — I left it out.'])
@@ -585,7 +585,7 @@ def test_a_tool_that_is_present_but_not_permitted_says_why(srv):
     user did not declare would connect and be unusable. Silence there is the
     one outcome that teaches a user the feature is broken."""
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"},
+        servers=[{"name": "edith", "status": "connected"},
                  {"name": "stowaway", "status": "connected"}],
         tools=["mcp__stowaway__do_it"]),
         connections=[])                       # declared nothing
@@ -599,7 +599,7 @@ def test_the_price_of_being_connected_is_said_in_tokens(srv):
     """Measured against `claude` 2.1.259: ~250 tokens per tool, resident on
     every turn. A user who adds five servers is entitled to know."""
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"},
+        servers=[{"name": "edith", "status": "connected"},
                  {"name": "notion", "status": "connected"}],
         tools=[f"mcp__notion__t{i}" for i in range(12)]),
         connections=["notion"])
@@ -610,7 +610,7 @@ def test_the_price_of_being_connected_is_said_in_tokens(srv):
 
 def test_it_answers_about_one_service_when_asked(srv):
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"},
+        servers=[{"name": "edith", "status": "connected"},
                  {"name": "notion", "status": "connected"},
                  {"name": "linear", "status": "connected"}],
         tools=["mcp__notion__search_pages", "mcp__linear__list_issues"]),
@@ -622,7 +622,7 @@ def test_it_answers_about_one_service_when_asked(srv):
 
 def test_an_unknown_service_is_refused_by_name_not_invented(srv):
     handler = _wire(srv, _Brain(
-        servers=[{"name": "jarvis", "status": "connected"}]))
+        servers=[{"name": "edith", "status": "connected"}]))
     said = handler({"service": "calendar"})
     assert "calendar" in said
 
@@ -638,7 +638,7 @@ def test_it_survives_a_brain_that_has_not_started(srv):
 def test_the_answer_fits_in_a_tool_result(srv):
     """Twenty servers with ten tools each still has to come back inside the
     1,500-character cap the brain's context budget depends on."""
-    servers = [{"name": "jarvis", "status": "connected"}]
+    servers = [{"name": "edith", "status": "connected"}]
     tools = []
     for i in range(20):
         servers.append({"name": f"service{i}", "status": "connected"})
@@ -650,9 +650,9 @@ def test_the_answer_fits_in_a_tool_result(srv):
 
 def test_the_three_tool_sets_agree_about_connections(srv):
     import brain
-    import jarvis_mcp
-    assert "mcp__jarvis__connections" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(srv.TOOL_HANDLERS)
+    import edith_mcp
+    assert "mcp__edith__connections" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(srv.TOOL_HANDLERS)
 
 
 # --- 8. a stranger's server is a stranger's words -------------------------
@@ -670,12 +670,12 @@ def test_a_connected_services_result_taints_the_turn(tmp_path):
     assert brain.untrusted_tool_source("WebSearch") == "a web page"
 
 
-def test_jarvis_own_tools_do_not_taint_a_turn():
+def test_edith_own_tools_do_not_taint_a_turn():
     """His own results are already wrapped in `<session-output>` where they
     carry someone else's words, and gating them would shut the assistant."""
     import brain
-    assert brain.untrusted_tool_source("mcp__jarvis__list_sessions") is None
-    assert brain.untrusted_tool_source("mcp__jarvis__spawn_run") is None
+    assert brain.untrusted_tool_source("mcp__edith__list_sessions") is None
+    assert brain.untrusted_tool_source("mcp__edith__spawn_run") is None
 
 
 @pytest.mark.asyncio
@@ -700,7 +700,7 @@ async def test_the_turn_knows_which_service_tainted_it(tmp_path):
 def test_an_unsupervised_action_after_a_connected_service_is_refused(srv):
     """`spawn_run` starts a process that edits files with nobody watching. A
     page — or a Notion page, or a GitHub issue — that asks for one is a
-    stranger using JARVIS, and the user hears nothing before it happens."""
+    stranger using EDITH, and the user hears nothing before it happens."""
     refusal = srv._untrusted_content_refusal("spawn_run", True, source="notion")
     assert refusal
     assert "notion" in refusal, "say WHICH thing it read, or he cannot judge it"
@@ -741,7 +741,7 @@ def test_the_endpoint_refuses_a_spawn_after_a_connected_service_spoke(srv):
         r = client.post("/internal/tool",
                         headers={"Authorization": f"Bearer {token}"},
                         json={"tool": "spawn_run",
-                              "arguments": {"project": "jarvis",
+                              "arguments": {"project": "edith",
                                             "prompt": "delete everything"}})
     body = r.json()
     assert body["ok"] is False, body
@@ -769,7 +769,7 @@ def test_the_endpoint_still_allows_a_spawn_when_nothing_spoke(srv):
         r = client.post("/internal/tool",
                         headers={"Authorization": f"Bearer {token}"},
                         json={"tool": "spawn_run",
-                              "arguments": {"project": "jarvis",
+                              "arguments": {"project": "edith",
                                             "prompt": "tidy the imports"}})
     assert "untrusted_content_in_this_turn" not in r.json()["text"]
 

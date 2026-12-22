@@ -1,4 +1,4 @@
-"""`spawn_run` — JARVIS starting NEW work, not only steering work in flight.
+"""`spawn_run` — EDITH starting NEW work, not only steering work in flight.
 
 The most consequential tool on the channel: it spawns a Claude Code process
 that edits files unattended, with --dangerously-skip-permissions and nobody
@@ -17,8 +17,8 @@ import pytest
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -73,12 +73,12 @@ def test_spawn_run_is_registered_and_gated(ready):
 
 def test_the_three_tool_sets_still_agree(ready):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _store, _ex = ready
-    assert "mcp__jarvis__spawn_run" in brain.ALLOWED_TOOLS
+    assert "mcp__edith__spawn_run" in brain.ALLOWED_TOOLS
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
 
 
 @pytest.mark.asyncio
@@ -194,7 +194,7 @@ async def test_no_projects_at_all_says_so(ready, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_live_session_makes_its_project_startable(ready, monkeypatch):
-    """A project nowhere near the Desktop is still somewhere JARVIS can start
+    """A project nowhere near the Desktop is still somewhere EDITH can start
     work — the watcher knows about it."""
     import session_watch
     server, _store, ex = ready
@@ -237,7 +237,7 @@ async def test_a_run_is_recorded_and_the_model_is_spoken(ready, tmp_path):
 
 @pytest.mark.asyncio
 async def test_the_model_spoken_is_the_one_persisted_not_the_argument(ready):
-    """With no model asked for, the executor's own default decides. JARVIS
+    """With no model asked for, the executor's own default decides. EDITH
     must name what was actually recorded against the run, not guess."""
     server, store, ex = ready
     ex.model = "haiku"
@@ -295,7 +295,7 @@ async def test_the_result_stays_inside_the_tool_cap(ready, monkeypatch, tmp_path
 # The failure this exists to prevent, verbatim from a live session: the run
 # loaded the user's global `superpowers:brainstorming` skill, obeyed its "do
 # NOT write any code until the user has approved a design" gate, asked one
-# clarifying question, ended its turn and exited zero. JARVIS reported "the
+# clarifying question, ended its turn and exited zero. EDITH reported "the
 # site's ready, sir". The directory held a README and nothing else.
 
 @pytest.mark.asyncio

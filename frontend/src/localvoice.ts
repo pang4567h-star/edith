@@ -1,5 +1,5 @@
 /**
- * JARVIS — microphone capture for local (Whisper) speech recognition.
+ * EDITH — microphone capture for local (Whisper) speech recognition.
  *
  * The browser's Web Speech API exists only in Google Chrome. This records the
  * microphone itself, cuts it into utterances with a small energy-based voice

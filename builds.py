@@ -15,7 +15,7 @@ Three things live here, and nothing else. No server imports, no asyncio, no
 1. **The spec, written into the project.** `docs/superpowers/specs/` is where
    a project's designs live, and the spec is the only artifact that
    survives the thing that kills long builds — a compaction, a session
-   replacement, JARVIS's own context rotation. What the user agreed by voice
+   replacement, EDITH's own context rotation. What the user agreed by voice
    goes on disk *before* anything is spawned.
 
 2. **The brief.** The whole process, handed over in one prompt: read the
@@ -112,7 +112,7 @@ def render_spec(spec: str, constraints: str = "", non_goals: str = "",
              "Status: Approved — settled with the user by voice, before the "
              "build was started.",
              "",
-             "> Written by JARVIS from the conversation in which this was "
+             "> Written by EDITH from the conversation in which this was "
              "agreed. It is the build's source of truth: it outlives the "
              "session that reads it, and a session that has compacted or been "
              "replaced starts again from here.",
@@ -420,7 +420,7 @@ def plan_progress(project_path: str) -> PlanProgress | None:
 # --- What may be typed into a Terminal window ----------------------------
 #
 # `run_command` exists because the user hit a wall — "can you actually just do
-# the processes for me so I can see it in the browser" — and JARVIS had to say
+# the processes for me so I can see it in the browser" — and EDITH had to say
 # no. It runs a command in a VISIBLE Terminal window in the project directory,
 # after reading it back and opening a cancel window, exactly like a steer.
 #
@@ -466,7 +466,7 @@ def _first_token(command: str) -> str:
 
 
 def command_problem(command: str, project_path: str) -> str | None:
-    """None if this may be run, or the sentence JARVIS should say instead.
+    """None if this may be run, or the sentence EDITH should say instead.
 
     Refusals are spoken, so each one says what is wrong in a clause a person
     can act on — never "invalid input".
@@ -520,7 +520,7 @@ def is_documented(command: str, project_path: str) -> bool:
     """Whether the project itself says to run this.
 
     Three sources, all of them the project's own words: its README, its
-    package.json scripts, its Makefile targets. Used to colour what JARVIS
+    package.json scripts, its Makefile targets. Used to colour what EDITH
     says before he runs it, never to refuse — a project with no README is not
     a suspicious project.
     """

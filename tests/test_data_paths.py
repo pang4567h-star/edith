@@ -6,49 +6,49 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 def test_data_dir_defaults_to_repo_data(monkeypatch):
-    monkeypatch.delenv("JARVIS_DATA_DIR", raising=False)
+    monkeypatch.delenv("EDITH_DATA_DIR", raising=False)
     import data_paths
     importlib.reload(data_paths)
     assert data_paths.data_dir().name == "data"
 
 
 def test_data_dir_honors_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     assert data_paths.data_dir() == tmp_path
 
 
 def test_db_path_is_inside_data_dir(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
-    assert data_paths.db_path() == tmp_path / "jarvis.db"
+    assert data_paths.db_path() == tmp_path / "edith.db"
 
 
 def test_data_dir_is_created(monkeypatch, tmp_path):
     target = tmp_path / "nested" / "dir"
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(target))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(target))
     import data_paths
     importlib.reload(data_paths)
     assert data_paths.data_dir().exists()
 
 
 def test_brain_home_is_under_data_dir(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import importlib, data_paths
     importlib.reload(data_paths)
-    assert data_paths.brain_home() == tmp_path / "jarvis"
+    assert data_paths.brain_home() == tmp_path / "edith"
 
 
 def test_ensure_brain_home_seeds_the_template_and_spares_an_edit(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import importlib, data_paths
     importlib.reload(data_paths)
     home = data_paths.ensure_brain_home()
     claude_md = home / "CLAUDE.md"
     assert claude_md.exists()
-    assert "JARVIS" in claude_md.read_text()
+    assert "EDITH" in claude_md.read_text()
     claude_md.write_text("user edited")
     data_paths.ensure_brain_home()
     assert claude_md.read_text() == "user edited"   # never overwritten
@@ -60,7 +60,7 @@ def test_ensure_brain_home_seeds_the_template_and_spares_an_edit(monkeypatch, tm
 # `ensure_brain_home` used to write CLAUDE.md only when the file was missing,
 # so a brain home created once never saw another word of guidance again: every
 # behaviour fix shipped after an install's first run was inert on that install.
-# The rule now: a file that still matches what JARVIS wrote is JARVIS's to
+# The rule now: a file that still matches what EDITH wrote is EDITH's to
 # update; a file that does not is the user's, and is never touched.
 
 import hashlib
@@ -71,14 +71,14 @@ import pytest
 
 
 def _fresh(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     return data_paths
 
 
 def _template_text() -> str:
-    return (Path(__file__).parent.parent / "jarvis_home" / "CLAUDE.md").read_text()
+    return (Path(__file__).parent.parent / "edith_home" / "CLAUDE.md").read_text()
 
 
 def _sha(text: str) -> str:
@@ -100,7 +100,7 @@ def test_an_unedited_older_persona_is_brought_up_to_date(monkeypatch, tmp_path):
     was created last week."""
     dp = _fresh(monkeypatch, tmp_path)
     dp.sync_persona()
-    old = "# JARVIS\n\nAn older shipped persona.\n"
+    old = "# EDITH\n\nAn older shipped persona.\n"
     dp.persona_path().write_text(old)
     dp.persona_seed_path().write_text(json.dumps({"sha256": _sha(old)}))
 
@@ -154,7 +154,7 @@ def test_first_run_updates_a_persona_it_can_prove_is_a_shipped_template(
     """No record, but the bytes are a version this project once shipped — so
     nobody has touched it, and the update is safe."""
     dp = _fresh(monkeypatch, tmp_path)
-    old = "# JARVIS\n\nThe persona as it shipped in some earlier release.\n"
+    old = "# EDITH\n\nThe persona as it shipped in some earlier release.\n"
     dp.brain_home().mkdir(parents=True, exist_ok=True)
     dp.persona_path().write_text(old)
     monkeypatch.setattr(dp, "KNOWN_TEMPLATE_HASHES", frozenset({_sha(old)}))
@@ -169,7 +169,7 @@ def test_first_run_keeps_a_persona_it_cannot_recognise(monkeypatch, tmp_path):
     """No record, and bytes we have never shipped: it may well be the user's
     own work and there is no way to tell. Conservative wins — hands off."""
     dp = _fresh(monkeypatch, tmp_path)
-    mine = "# JARVIS\n\nRules I wrote myself before the upgrade.\n"
+    mine = "# EDITH\n\nRules I wrote myself before the upgrade.\n"
     dp.brain_home().mkdir(parents=True, exist_ok=True)
     dp.persona_path().write_text(mine)
 
@@ -182,7 +182,7 @@ def test_an_unreadable_record_is_treated_as_no_record(monkeypatch, tmp_path):
     hand the user's edits straight to the overwriter."""
     dp = _fresh(monkeypatch, tmp_path)
     dp.sync_persona()
-    mine = "# JARVIS\n\nMy own rules.\n"
+    mine = "# EDITH\n\nMy own rules.\n"
     dp.persona_path().write_text(mine)
     dp.persona_seed_path().write_text("{not json at all")
 
@@ -195,7 +195,7 @@ def test_ensure_brain_home_runs_the_sync(monkeypatch, tmp_path):
     the decision lives."""
     dp = _fresh(monkeypatch, tmp_path)
     dp.sync_persona()
-    old = "# JARVIS\n\nolder\n"
+    old = "# EDITH\n\nolder\n"
     dp.persona_path().write_text(old)
     dp.persona_seed_path().write_text(json.dumps({"sha256": _sha(old)}))
     dp.ensure_brain_home()
@@ -210,7 +210,7 @@ def test_every_template_this_project_has_shipped_is_listed(monkeypatch, tmp_path
     here rather than remembered."""
     dp = _fresh(monkeypatch, tmp_path)
     repo = Path(__file__).resolve().parents[1]
-    rel = "jarvis_home/CLAUDE.md"
+    rel = "edith_home/CLAUDE.md"
     try:
         commits = subprocess.run(
             ["git", "-C", str(repo), "log", "--format=%H", "--", rel],

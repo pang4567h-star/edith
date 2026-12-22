@@ -1,4 +1,4 @@
-"""JARVIS's long-term memory: a folder of plain Markdown the user can read.
+"""EDITH's long-term memory: a folder of plain Markdown the user can read.
 
 One fact per file so a single memory can be corrected or deleted by hand
 without disturbing the rest. `MEMORY.md` is the curated index the brain always
@@ -29,7 +29,7 @@ _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 # Values that land on a STRUCTURED line
 # ---------------------------------------------------------------------------
 #
-# `MEMORY.md` is `@`-imported by `jarvis_home/CLAUDE.md`, so every line of it
+# `MEMORY.md` is `@`-imported by `edith_home/CLAUDE.md`, so every line of it
 # is system text in every future generation; `memory/`, `projects/` and
 # `journal/` are reached through `recall`, which is deliberately not a
 # tainting tool precisely because "what actually protects it is that the
@@ -181,13 +181,13 @@ def list_memories() -> list[str]:
 
 INDEX_NAME = "MEMORY.md"
 INDEX_HEADER = (
-    "# What JARVIS remembers\n\n"
+    "# What EDITH remembers\n\n"
     "One line per memory. This file is loaded into every conversation, so it\n"
     "stays short; the detail lives in `memory/`.\n\n"
 )
 
 
-LESSONS_SEED = ("# What JARVIS has learned\n\n"
+LESSONS_SEED = ("# What EDITH has learned\n\n"
                 "Nothing approved yet. The learning system writes this file.\n")
 
 
@@ -200,7 +200,7 @@ def ensure_layout() -> Path:
 
     `CLAUDE.md` imports `@MEMORY.md`, and that import is what puts the index in
     front of the brain in every conversation. On a fresh install nothing had
-    created the file, so the import dangled and JARVIS started with no index at
+    created the file, so the import dangled and EDITH started with no index at
     all — seed it here so the promise `CLAUDE.md` makes is true from the first
     boot. Never overwrites an existing index.
     """
@@ -312,7 +312,7 @@ def index_is_full() -> bool:
 
 
 def write_project_note(project: str, text: str) -> Path:
-    """What JARVIS knows about one project, appended in order.
+    """What EDITH knows about one project, appended in order.
 
     Appends because last week's finding about chitauri is still true; a
     replace would quietly discard it.
@@ -368,7 +368,7 @@ _JOURNAL_NAME_RE = re.compile(r"(\d{4}-\d{2}-\d{2}-\d{6}-\d{6})-(.+)\.md")
 # hand over. They are still written to disk — that is their whole purpose — but
 # they must never be carried into the next generation as "where you left off",
 # or one silent shutdown would erase a real handover written minutes earlier
-# and JARVIS would boot knowing nothing for the rest of time.
+# and EDITH would boot knowing nothing for the rest of time.
 #
 # The marker lives in the REASON, which `write_journal` already slugifies into
 # the filename, for three reasons: the decision can be made from a directory
@@ -388,7 +388,7 @@ def write_journal(text: str, reason: str = "shutdown",
     """How one brain generation hands over to the next.
 
     `untrusted_source` is what the generation that wrote this note had read
-    that JARVIS did not write — "a web page", "another session's transcript"
+    that EDITH did not write — "a web page", "another session's transcript"
     — or None if it read nothing of the kind. It is recorded IN THE FILE
     because that is the only place it can survive a restart: the next
     generation after a restart reads this note off disk and the process that
@@ -659,7 +659,7 @@ def search(query: str, limit: int = 5) -> list[dict]:
 # Listings — what the dashboard's Memory view reads.
 #
 # Read-only by construction: nothing here creates the folder. A brain that has
-# never remembered anything has no `jarvis/` directory at all, and a GET must
+# never remembered anything has no `edith/` directory at all, and a GET must
 # report that as empty rather than bring it into being.
 # ---------------------------------------------------------------------------
 

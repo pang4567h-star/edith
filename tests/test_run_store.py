@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 @pytest.fixture
 def store(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -144,7 +144,7 @@ def test_requested_model_round_trips(store):
     assert run["requested_model"] == "haiku"
 
 
-# -- schema-migration safety: a live jarvis.db predating `requested_model` --
+# -- schema-migration safety: a live edith.db predating `requested_model` --
 # CREATE TABLE IF NOT EXISTS never alters an existing table, so init_db()
 # must backfill the column onto a database built under the old schema
 # shape (mirrors migrations/001_dispatches_to_runs.py's PRAGMA-table_info-
@@ -179,13 +179,13 @@ _OLD_RUNS_SCHEMA = """
 
 
 def test_existing_database_without_requested_model_still_opens(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
     importlib.reload(run_store)
 
-    # Build a jarvis.db in the pre-`requested_model` shape directly,
+    # Build a edith.db in the pre-`requested_model` shape directly,
     # bypassing init_db() entirely — this is what a live database looks
     # like the moment before this change ships.
     conn = sqlite3.connect(str(data_paths.db_path()))
@@ -227,8 +227,8 @@ def test_is_error_defaults_to_zero_and_round_trips(store):
 
 def test_existing_database_without_is_error_still_opens(monkeypatch, tmp_path):
     """Same backfill as `requested_model`: CREATE TABLE IF NOT EXISTS never
-    alters a table that already exists, so a live jarvis.db needs the ALTER."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    alters a table that already exists, so a live edith.db needs the ALTER."""
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store

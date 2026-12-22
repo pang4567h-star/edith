@@ -1,5 +1,5 @@
 /**
- * JARVIS — Main entry point.
+ * EDITH — Main entry point.
  *
  * Wires together the orb visualization, WebSocket communication,
  * speech recognition, and audio playback into a single experience.
@@ -54,7 +54,7 @@ const hudLink = document.getElementById("hud-link")!;
 const hudUptime = document.getElementById("hud-uptime")!;
 const hudMic = document.getElementById("hud-mic")!;
 const capUser = document.getElementById("hud-cap-user")!;
-const capJarvis = document.getElementById("hud-cap-jarvis")!;
+const capEdith = document.getElementById("hud-cap-edith")!;
 const pageStart = Date.now();
 let userLabel = "YOU";
 
@@ -88,23 +88,23 @@ function fadeCaptionsLater() {
   if (capTimer) clearTimeout(capTimer);
   capTimer = window.setTimeout(() => {
     capUser.classList.remove("show");
-    capJarvis.classList.remove("show");
+    capEdith.classList.remove("show");
   }, 12000);
 }
 
 function captionUser(text: string) {
   capUser.textContent = `${userLabel} · ${text}`;
   capUser.classList.add("show");
-  capJarvis.textContent = "";
-  capJarvis.classList.remove("show");
+  capEdith.textContent = "";
+  capEdith.classList.remove("show");
   fadeCaptionsLater();
 }
 
 let capUtt = -1;
-function captionJarvis(text: string, utt: number) {
-  if (utt !== capUtt) { capUtt = utt; capJarvis.textContent = "JARVIS · "; }
-  capJarvis.textContent += (capJarvis.textContent!.endsWith("· ") ? "" : " ") + text;
-  capJarvis.classList.add("show");
+function captionEdith(text: string, utt: number) {
+  if (utt !== capUtt) { capUtt = utt; capEdith.textContent = "EDITH · "; }
+  capEdith.textContent += (capEdith.textContent!.endsWith("· ") ? "" : " ") + text;
+  capEdith.classList.add("show");
   fadeCaptionsLater();
 }
 
@@ -153,7 +153,7 @@ function transition(newState: State) {
 // ---------------------------------------------------------------------------
 
 // Two recognisers behind one interface. "local": the page records and the
-// server transcribes with Whisper (works anywhere, including the JARVIS app
+// server transcribes with Whisper (works anywhere, including the EDITH app
 // window). "browser": Chrome's Web Speech API. The server says which in its
 // "config" frame; with no Web Speech API at all, local is the only choice.
 type SttMode = "local" | "browser";
@@ -300,8 +300,8 @@ socket.onMessage((msg) => {
       audioPlayer.enqueue(data, Number(msg.utt), Number(msg.idx));
     }
     if (msg.text) {
-      console.log("[JARVIS]", msg.text);
-      captionJarvis(String(msg.text), Number(msg.utt));
+      console.log("[EDITH]", msg.text);
+      captionEdith(String(msg.text), Number(msg.utt));
     }
   } else if (type === "stop") {
     audioPlayer.stop();
@@ -316,7 +316,7 @@ socket.onMessage((msg) => {
     else if (state === "idle") transition(isMuted ? "idle" : "listening");
   } else if (type === "text") {
     // A chunk TTS could not voice: show it instead of losing it
-    console.log("[JARVIS]", msg.text);
+    console.log("[EDITH]", msg.text);
     statusEl.textContent = String(msg.text);
   } else if (type === "notice") {
     // Shown, never spoken. The server sends one when it is about to be busy
@@ -403,7 +403,7 @@ btnRestart.addEventListener("click", async (e) => {
 btnFixSelf.addEventListener("click", (e) => {
   e.stopPropagation();
   menuDropdown.style.display = "none";
-  // Activate work mode on the WebSocket session (JARVIS becomes Claude Code's voice)
+  // Activate work mode on the WebSocket session (EDITH becomes Claude Code's voice)
   // Milestone 1 has no tools yet; "Fix yourself" returns as a brain tool later.
   statusEl.textContent = "fix-yourself is not available in this build";
 });
@@ -422,25 +422,25 @@ setTimeout(() => {
 }, 2000);
 
 // ── game mode: turn everything off ────────────────────────────────────────
-// One click stops the app window, the page server, the JARVIS server, the
+// One click stops the app window, the page server, the EDITH server, the
 // brain and Whisper, so nothing is left on the GPU or CPU while a game runs.
-// The desktop JARVIS icon starts it all again.
+// The desktop EDITH icon starts it all again.
 const btnPower = document.getElementById("btn-power")!;
 btnPower.addEventListener("click", async (e) => {
   e.stopPropagation();
   const ok = window.confirm(
-    "게임 모드: JARVIS를 완전히 끌까요?\n\n" +
+    "게임 모드: EDITH를 완전히 끌까요?\n\n" +
     "앱 창, 서버, 음성 인식(GPU)까지 모두 꺼져서 게임 성능에 영향을 주지 않아요.\n" +
-    "다시 켜려면 바탕화면의 JARVIS 아이콘을 누르세요."
+    "다시 켜려면 바탕화면의 EDITH 아이콘을 누르세요."
   );
   if (!ok) return;
   voiceInput.stop();
   audioPlayer.stop();
-  statusEl.textContent = "게임 모드 — JARVIS를 끄는 중...";
+  statusEl.textContent = "게임 모드 — EDITH를 끄는 중...";
   try {
     const r = await fetch("/api/shutdown", { method: "POST" });
     if (!r.ok) throw new Error(String(r.status));
   } catch {
-    statusEl.textContent = "끄지 못했어요. 시작 메뉴의 JARVIS Stop을 써 주세요.";
+    statusEl.textContent = "끄지 못했어요. 시작 메뉴의 EDITH Stop을 써 주세요.";
   }
 });

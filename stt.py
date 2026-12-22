@@ -2,7 +2,7 @@
 stt.py — local speech recognition with faster-whisper.
 
 Replaces the browser's Web Speech API, which only exists in Google Chrome, so
-JARVIS can run in its own app window. The page records one utterance at a time
+EDITH can run in its own app window. The page records one utterance at a time
 (16 kHz mono PCM, cut by a simple voice-activity detector) and sends it here;
 this turns it into text on the GPU when there is one, otherwise on the CPU.
 
@@ -11,9 +11,9 @@ startup via `warm_up`). Everything heavy runs in a worker thread so the event
 loop never blocks.
 
 Settings (all optional, in .env):
-  JARVIS_STT_MODEL     model name (default "large-v3-turbo"; "small" is lighter)
-  JARVIS_STT_LANGUAGE  language code (default "ko"; "" lets Whisper detect it)
-  JARVIS_STT_DEVICE    "auto" (default), "cuda" or "cpu"
+  EDITH_STT_MODEL     model name (default "large-v3-turbo"; "small" is lighter)
+  EDITH_STT_LANGUAGE  language code (default "ko"; "" lets Whisper detect it)
+  EDITH_STT_DEVICE    "auto" (default), "cuda" or "cpu"
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-log = logging.getLogger("jarvis.stt")
+log = logging.getLogger("edith.stt")
 
 SAMPLE_RATE = 16000
 _MODEL_DIR = Path(__file__).parent / "data" / "models"
@@ -54,9 +54,9 @@ def _add_cuda_dll_dirs() -> None:
 
 
 def _settings() -> tuple[str, Optional[str], str]:
-    model = os.getenv("JARVIS_STT_MODEL", "large-v3-turbo").strip() or "large-v3-turbo"
-    lang = os.getenv("JARVIS_STT_LANGUAGE", "ko").strip() or None
-    device = os.getenv("JARVIS_STT_DEVICE", "auto").strip().lower() or "auto"
+    model = os.getenv("EDITH_STT_MODEL", "large-v3-turbo").strip() or "large-v3-turbo"
+    lang = os.getenv("EDITH_STT_LANGUAGE", "ko").strip() or None
+    device = os.getenv("EDITH_STT_DEVICE", "auto").strip().lower() or "auto"
     return model, lang, device
 
 

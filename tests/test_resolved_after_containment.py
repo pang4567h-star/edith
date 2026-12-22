@@ -13,7 +13,7 @@ answer and replaced it:
     if _too_private_to_open(resolved):
 
 — so both walls judged the LINK and not its target. Executed:
-`site/index.html` symlinked to `<data>/jarvis/mcp.json` (the loopback tool
+`site/index.html` symlinked to `<data>/edith/mcp.json` (the loopback tool
 token's path and a verbatim copy of every token in the user's
 `connections.json`) came back "Opened index.html from demo, sir." Naming the
 file is refused; naming its directory was not.
@@ -182,11 +182,11 @@ def test_every_exemption_is_justified_in_words():
 
 @pytest.fixture
 def server(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     projects = tmp_path / "projects"
     projects.mkdir()
-    monkeypatch.setenv("JARVIS_PROJECT_ROOTS", str(projects))
+    monkeypatch.setenv("EDITH_PROJECT_ROOTS", str(projects))
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -234,9 +234,9 @@ DRIVERS = {
 }
 
 
-def test_a_directory_index_that_is_a_link_to_jarviss_own_data_is_refused(
+def test_a_directory_index_that_is_a_link_to_ediths_own_data_is_refused(
         server, monkeypatch, tmp_path):
-    """The audit's exact reproduction: `<data>/jarvis/mcp.json` holds the
+    """The audit's exact reproduction: `<data>/edith/mcp.json` holds the
     loopback tool token's path and a verbatim copy of every `env` block in
     the user's `connections.json` — their Notion token, their GitHub token.
     Chrome would put it on the screen, where `look_at_screen` reads it."""

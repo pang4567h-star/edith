@@ -4,7 +4,7 @@ The endpoint's job beyond serving `usage_scan.snapshot()`:
 
   * point the scan at the SAME roots session_watch reads, so the Usage tab
     and the Sessions tab are describing the same machine;
-  * hand it the set of run ids, so JARVIS's own one-shot runs land in their
+  * hand it the set of run ids, so EDITH's own one-shot runs land in their
     own bucket instead of swelling the user's totals;
   * never repeat a 3-second cold scan on every poll;
   * fail to an honest "nothing measured", never to a confident zero.
@@ -46,11 +46,11 @@ HOUR = 3600.0
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     """A server whose transcript roots are a tmp dir, not the real machine."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     roots = [tmp_path / ".claude", tmp_path / ".claude-orcha"]
     for r in roots:
         (r / "projects").mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("JARVIS_CLAUDE_CONFIG_DIRS", os.pathsep.join(str(r) for r in roots))
+    monkeypatch.setenv("EDITH_CLAUDE_CONFIG_DIRS", os.pathsep.join(str(r) for r in roots))
 
     import data_paths
     importlib.reload(data_paths)
@@ -108,7 +108,7 @@ def test_a_conversations_tokens_and_its_subagents_are_both_served(client):
     assert body["active_agents"] == 1
 
 
-def test_a_run_jarvis_spawned_is_not_counted_as_the_users_work(client):
+def test_a_run_edith_spawned_is_not_counted_as_the_users_work(client):
     """A run id IS a Claude Code session id, so a run's transcript is
     indistinguishable from a conversation until the run table is consulted.
     Live, two runs turned "12 conversations" into "16" once already."""

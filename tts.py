@@ -23,7 +23,7 @@ from typing import Optional
 
 import httpx
 
-log = logging.getLogger("jarvis.tts")
+log = logging.getLogger("edith.tts")
 
 FISH_TTS_URL = "https://api.fish.audio/v1/tts"
 FISH_KEY_PLACEHOLDER = "your-fish-audio-api-key-here"     # what .env.example ships with
@@ -95,7 +95,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Speech
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$want = $env:JARVIS_WINDOWS_VOICE
+$want = $env:EDITH_WINDOWS_VOICE
 if ($want) { try { $synth.SelectVoice($want) } catch { [Console]::Error.WriteLine("voice not found: $want") } }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $in = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
@@ -125,14 +125,14 @@ class WindowsSpeech:
     """Serialises chunks through one PowerShell process, restarting it if it dies."""
 
     def __init__(self, voice: Optional[str] = None, timeout: float = 15.0):
-        self.voice = voice if voice is not None else os.getenv("JARVIS_WINDOWS_VOICE", WINDOWS_VOICE_DEFAULT)
+        self.voice = voice if voice is not None else os.getenv("EDITH_WINDOWS_VOICE", WINDOWS_VOICE_DEFAULT)
         self.timeout = timeout
         self._proc: Optional[asyncio.subprocess.Process] = None
         self._lock = asyncio.Lock()
 
     async def _start(self) -> asyncio.subprocess.Process:
         script = base64.b64encode(_SAPI_WORKER.encode("utf-16-le")).decode()
-        env = dict(os.environ, JARVIS_WINDOWS_VOICE=self.voice or "")
+        env = dict(os.environ, EDITH_WINDOWS_VOICE=self.voice or "")
         proc = await asyncio.create_subprocess_exec(
             "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-EncodedCommand", script,

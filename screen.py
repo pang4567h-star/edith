@@ -1,4 +1,4 @@
-"""JARVIS's eyes on the machine itself: the window list, and one deliberate picture.
+"""EDITH's eyes on the machine itself: the window list, and one deliberate picture.
 
 This file is the macOS half and the contract; `screen_windows.py` is the
 Windows half of the same two entry points.
@@ -11,9 +11,9 @@ Two capabilities, priced very differently, exactly as `read_page` and
    usually answerable from this alone.
 2. `capture_screen()` — a PNG of the main display, shrunk, which the brain
    SEES. It reaches a `claude -p` process as an MCP `image` content block:
-   the brain runs with `--tools` set to an allowlist of JARVIS's own tools and
+   the brain runs with `--tools` set to an allowlist of EDITH's own tools and
    has no Read tool, so a path to a file would be a string it could do nothing
-   with. `server.ToolImage` and `jarvis_mcp._image_block` are that route; this
+   with. `server.ToolImage` and `edith_mcp._image_block` are that route; this
    module is only a new source of pixels for it.
 
 A version of this shipped in the first release and was deleted for being dead
@@ -55,13 +55,13 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-log = logging.getLogger("jarvis.screen")
+log = logging.getLogger("edith.screen")
 
 # On Windows both capabilities live in `screen_windows` (user32/gdi32 through
 # ctypes); everything below the two entry points is the macOS half.
 _WINDOWS = sys.platform == "win32"
 
-# Each of these must finish WELL inside `jarvis_mcp.TIMEOUT_SEC` (20s), and
+# Each of these must finish WELL inside `edith_mcp.TIMEOUT_SEC` (20s), and
 # the caller puts its own hard deadline on top: a handler that outlives it
 # tells the brain the server is unreachable while the work carries on anyway.
 CAPTURE_TIMEOUT_SEC = 8.0
@@ -103,7 +103,7 @@ BLANK_MAD = 1.5
 
 
 class ScreenError(Exception):
-    """Something JARVIS could not see. The message is meant to be spoken."""
+    """Something EDITH could not see. The message is meant to be spoken."""
 
 
 @dataclass
@@ -164,7 +164,7 @@ def screen_recording_granted() -> bool | None:
     of the user, which neither a startup check nor a tool call may do.
     Reached through `ctypes` (standard library), so this costs no dependency.
 
-    macOS attributes the permission to the app that LAUNCHED JARVIS —
+    macOS attributes the permission to the app that LAUNCHED EDITH —
     Terminal.app, Ghostty, whatever — not to python, exactly as it does with
     Accessibility. That is what `preflight.py`'s remedy explains.
 
@@ -257,7 +257,7 @@ async def _frame_is_blank(path: Path, workdir: Path) -> bool:
 
     Without Screen Recording, `screencapture` does not fail loudly — it exits
     0 and can hand back a black frame. A tool that returns a black rectangle
-    and lets JARVIS confidently describe nothing is the worst failure this
+    and lets EDITH confidently describe nothing is the worst failure this
     project has: a confident answer about an empty picture.
 
     `sips` does the decoding (a 32px BMP), so no image library is needed and
@@ -285,7 +285,7 @@ async def capture_screen(display: int | None = None) -> Shot:
 
     `display` is a 1-based index as `screencapture -D` counts them; None means
     the main display. Without it a two-screen desk could only ever be asked
-    about one of its screens, and JARVIS looked like he had lost sight of the
+    about one of its screens, and EDITH looked like he had lost sight of the
     other one.
 
     Raises ScreenError — with a sentence fit to be spoken — rather than ever
@@ -302,7 +302,7 @@ async def capture_screen(display: int | None = None) -> Shot:
     if screen_recording_granted() is False:
         raise ScreenError(_NO_PERMISSION)
 
-    workdir = Path(tempfile.mkdtemp(prefix="jarvis-screen-"))
+    workdir = Path(tempfile.mkdtemp(prefix="edith-screen-"))
     try:
         shot_path = workdir / "screen.png"
         # -x: no shutter sound. -m: the MAIN display only. -D N: that display.
@@ -358,7 +358,7 @@ async def capture_screen(display: int | None = None) -> Shot:
 #
 # Measured on this machine: without Accessibility, `windows of proc` fails for
 # EVERY process (-1728 / -25211), and the original's blanket `try` swallowed
-# all of them, so the script exited 0 with an empty string. JARVIS would then
+# all of them, so the script exited 0 with an empty string. EDITH would then
 # say "there are no windows open, sir" with nine apps running -- a confident
 # answer about nothing, which is the failure this project has hit all night.
 # Finder is always running, so the unguarded probe below turns that silence
@@ -397,7 +397,7 @@ async def list_windows() -> list[Window]:
     """Open windows: app name, window title, and which app is in front.
 
     Raises ScreenError when Accessibility is missing. An empty list would have
-    JARVIS say "nothing is open" — a lie with a remedy attached. (Windows
+    EDITH say "nothing is open" — a lie with a remedy attached. (Windows
     needs no permission to list windows, so there an empty list is the truth.)
     """
     if _WINDOWS:

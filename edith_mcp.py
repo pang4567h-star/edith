@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""JARVIS's tools, exposed to the brain as a stdio MCP server.
+"""EDITH's tools, exposed to the brain as a stdio MCP server.
 
 Deliberately thin: it holds no state and knows nothing about sessions. Every
-call is forwarded to the running JARVIS server over loopback HTTP, which keeps
+call is forwarded to the running EDITH server over loopback HTTP, which keeps
 the state, enforces the origin gate, and caps the result. Hand-rolled JSON-RPC
 over stdin/stdout — no new dependency, as the project requires.
 
@@ -27,7 +27,7 @@ PROTOCOL_VERSION = "2024-11-05"
 # EVERY server-side tool handler must finish well inside this. uvicorn does
 # NOT cancel a handler when its client gives up: if we time out here, the
 # handler carries on and completes anyway, while the brain is told the server
-# is unreachable — so JARVIS announces a failure and the action happens
+# is unreachable — so EDITH announces a failure and the action happens
 # regardless. That exact lie was shipped once, by steer_session doing its
 # read-back (a real TTS playback plus a cancel window, tens of seconds) inside
 # the call.
@@ -79,7 +79,7 @@ TOOL_SPECS = [
             "Send a message into a running Claude Code session, as if the user had "
             "typed it. Rewrite what the user said into a clear instruction addressed "
             "to that session: include the decision they made, and never add anything "
-            "they did not say. Returns as soon as the message is staged: JARVIS "
+            "they did not say. Returns as soon as the message is staged: EDITH "
             "reads it back aloud and sends it when your turn ends, unless the user "
             "stops him. Say briefly that it is going out, then end your turn — do "
             "not call this twice for the same message. Cannot answer a permission "
@@ -107,7 +107,7 @@ TOOL_SPECS = [
             "running in Terminal.app; sessions hosted by another application "
             "cannot be reached and the user is told so. This BRINGS THAT WINDOW "
             "TO THE FRONT, so only use it when the user has just asked for it. "
-            "Returns as soon as the keypress is staged: JARVIS says what he is "
+            "Returns as soon as the keypress is staged: EDITH says what he is "
             "about to press and presses it when your turn ends, unless the user "
             "stops him. Say briefly that it is going out, then end your turn — "
             "do not call this twice for the same keypress."),
@@ -293,7 +293,7 @@ TOOL_SPECS = [
             "Run ONE command in a Terminal window sitting in a project's "
             "directory — how you actually start what was built, so the user can "
             "see it. Prefer the command the project itself documents: its "
-            "README's start command, or a script in its package.json. JARVIS "
+            "README's start command, or a script in its package.json. EDITH "
             "reads the command back aloud and gives the user a moment to stop "
             "him before it runs, and tells him if it is not a command the project "
             "documents. One plain command only: anything chained, piped or "
@@ -320,7 +320,7 @@ TOOL_SPECS = [
             "instance. Give the file as the user would name it ('index.html'); "
             "name the project too if it is not the one you last started work in. "
             "A file that is not there is refused rather than opened, and nothing "
-            "outside a project JARVIS knows can be opened at all. This puts the "
+            "outside a project EDITH knows can be opened at all. This puts the "
             "page in front of the USER; to read or see it yourself use "
             "read_page or look_at_page."),
         "inputSchema": {
@@ -554,7 +554,7 @@ TOOL_SPECS = [
             "project. It reads the filesystem directly and returns in "
             "milliseconds — never spawn a run to answer a question about code "
             "that already exists, and never guess from the project's name. "
-            "YOUR OWN SOURCE is a project here too: pass 'jarvis' to this, to "
+            "YOUR OWN SOURCE is a project here too: pass 'edith' to this, to "
             "search_repo or to read_file and you are reading the code you are "
             "running on. That is how you answer how you are built, what you "
             "can do, or why you did something — read it, do not guess."),
@@ -880,11 +880,11 @@ def _ssl_context_for(url: str) -> ssl.SSLContext | None:
 
 
 def _endpoint() -> str:
-    return os.getenv("JARVIS_TOOL_URL", "http://127.0.0.1:8340/internal/tool")
+    return os.getenv("EDITH_TOOL_URL", "http://127.0.0.1:8340/internal/tool")
 
 
 def _token() -> str:
-    path = os.getenv("JARVIS_TOOL_TOKEN_FILE", "")
+    path = os.getenv("EDITH_TOOL_TOKEN_FILE", "")
     if not path:
         return ""
     try:
@@ -947,13 +947,13 @@ def _forward(tool: str, arguments: dict) -> tuple[bool, str, dict | None]:
                 req, timeout=TIMEOUT_SEC, context=_ssl_context_for(endpoint)) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as e:
-        return False, f"JARVIS refused the call ({e.code}).", None
+        return False, f"EDITH refused the call ({e.code}).", None
     except (urllib.error.URLError, OSError, TimeoutError):
-        return False, "The JARVIS server is unreachable.", None
+        return False, "The EDITH server is unreachable.", None
     except ValueError:
-        return False, "The JARVIS server sent something unreadable.", None
+        return False, "The EDITH server sent something unreadable.", None
     if not isinstance(payload, dict):
-        return False, "The JARVIS server sent something unreadable.", None
+        return False, "The EDITH server sent something unreadable.", None
     return (bool(payload.get("ok")), str(payload.get("text", "")),
             _image_block(payload.get("image")))
 
@@ -986,7 +986,7 @@ def handle(msg: dict) -> dict | None:
         reply = {"jsonrpc": "2.0", "id": rid,
                  "result": {"protocolVersion": PROTOCOL_VERSION,
                             "capabilities": {"tools": {}},
-                            "serverInfo": {"name": "jarvis", "version": "1.0.0"}}}
+                            "serverInfo": {"name": "edith", "version": "1.0.0"}}}
     elif method == "ping":
         reply = {"jsonrpc": "2.0", "id": rid, "result": {}}
     elif method == "tools/list":

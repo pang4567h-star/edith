@@ -1,17 +1,17 @@
 /**
- * WebSocket client for JARVIS server communication.
+ * WebSocket client for EDITH server communication.
  */
 
 export type MessageHandler = (msg: Record<string, unknown>) => void;
 
-export interface JarvisSocket {
+export interface EdithSocket {
   send(data: Record<string, unknown>): void;
   onMessage(handler: MessageHandler): void;
   close(): void;
   isConnected(): boolean;
 }
 
-export function createSocket(url: string): JarvisSocket {
+export function createSocket(url: string): EdithSocket {
   let ws: WebSocket | null = null;
   let handlers: MessageHandler[] = [];
   let reconnectDelay = 1000;

@@ -1,10 +1,10 @@
-"""JARVIS's own data directory is not a readable part of any project.
+"""EDITH's own data directory is not a readable part of any project.
 
-`data/` defaults to a directory INSIDE JARVIS's own repository, and
+`data/` defaults to a directory INSIDE EDITH's own repository, and
 `_repo_project` resolves "yourself" to that repository. So `read_file` on his
 own source reached the whole of it. Confirmed live before this was closed:
 
-    tool_read_file({"project": "jarvis", "path": "data/jarvis/mcp.json"})
+    tool_read_file({"project": "edith", "path": "data/edith/mcp.json"})
 
 came back with the tool-token file's path and every `env` block the user had
 written into `connections.json` — which is the file the documentation tells
@@ -15,7 +15,7 @@ free.
 
 `repo_read.sensitive_reason` refused `tool-token` by exact name and nothing
 else in there. `mcp.json`, `connections.json`, `MEMORY.md`, `memory/`,
-`projects/`, `journal/` and `jarvis.db` were all readable.
+`projects/`, `journal/` and `edith.db` were all readable.
 
 The wall is by ABSOLUTE PATH, not by name: a project may legitimately hold
 its own `mcp.json` or `MEMORY.md` and the user is entitled to ask about
@@ -38,16 +38,16 @@ SECRET = "sk-live-notion-token-do-not-read-me"
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    """A project that CONTAINS JARVIS's data directory — the live layout.
+    """A project that CONTAINS EDITH's data directory — the live layout.
 
     `data_dir()` defaults to `<repo>/data`, so on a real install the brain
     home sits inside the very repository `read_file` can open.
     """
-    project = tmp_path / "jarvis"
+    project = tmp_path / "edith"
     project.mkdir()
     data = project / "data"
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(data))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(data))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
 
     import data_paths
     importlib.reload(data_paths)
@@ -55,13 +55,13 @@ def wired(monkeypatch, tmp_path):
     importlib.reload(repo_read_module)
     import run_store
     importlib.reload(run_store)
-    import jarvis_memory
-    importlib.reload(jarvis_memory)
+    import edith_memory
+    importlib.reload(edith_memory)
     import server as server_module
     importlib.reload(server_module)
     run_store.init_db()
 
-    home = jarvis_memory.ensure_layout()
+    home = edith_memory.ensure_layout()
     (home / "mcp.json").write_text(json.dumps(
         {"mcpServers": {"notion": {"command": "npx",
                                    "env": {"NOTION_TOKEN": SECRET}}}}))
@@ -74,22 +74,22 @@ def wired(monkeypatch, tmp_path):
 
     # Something ordinary in the same project, so a refusal that refuses
     # everything would be visible.
-    (project / "README.md").write_text("# JARVIS\n\nA voice assistant.\n")
+    (project / "README.md").write_text("# EDITH\n\nA voice assistant.\n")
     (project / "server.py").write_text("PORT = 8340\n")
 
     monkeypatch.setattr(server_module, "cached_projects",
-                        [{"name": "jarvis-repo", "path": str(project)}])
+                        [{"name": "edith-repo", "path": str(project)}])
     return server_module, project, data_paths
 
 
 PRIVATE = [
-    "data/jarvis/mcp.json",
-    "data/jarvis/connections.json",
-    "data/jarvis/MEMORY.md",
-    "data/jarvis/memory/x.md",
-    "data/jarvis/journal/j.md",
-    "data/jarvis/projects/p.md",
-    "data/jarvis/tool-token",
+    "data/edith/mcp.json",
+    "data/edith/connections.json",
+    "data/edith/MEMORY.md",
+    "data/edith/memory/x.md",
+    "data/edith/journal/j.md",
+    "data/edith/projects/p.md",
+    "data/edith/tool-token",
 ]
 
 
@@ -97,9 +97,9 @@ PRIVATE = [
 
 @pytest.mark.parametrize("relative", PRIVATE)
 @pytest.mark.asyncio
-async def test_read_file_refuses_jarvis_own_data(wired, relative):
+async def test_read_file_refuses_edith_own_data(wired, relative):
     server, _project, _dp = wired
-    out = await server.tool_read_file({"project": "jarvis-repo",
+    out = await server.tool_read_file({"project": "edith-repo",
                                        "path": relative})
     assert SECRET not in out, out
     assert out == server.REPO_SENSITIVE_REFUSAL, out
@@ -109,7 +109,7 @@ async def test_read_file_refuses_jarvis_own_data(wired, relative):
 async def test_the_ordinary_files_in_that_project_still_read(wired):
     """A wall that refuses the whole project is not a wall, it is a bug."""
     server, _project, _dp = wired
-    out = await server.tool_read_file({"project": "jarvis-repo",
+    out = await server.tool_read_file({"project": "edith-repo",
                                        "path": "server.py"})
     assert "PORT = 8340" in out, out
 
@@ -122,7 +122,7 @@ async def test_search_never_surfaces_a_line_from_the_brain_home(wired,
     import repo_read
     server, _project, _dp = wired
     monkeypatch.setattr(repo_read, "_rg_path", lambda: None)   # the pure walk
-    out = await server.tool_search_repo({"project": "jarvis-repo",
+    out = await server.tool_search_repo({"project": "edith-repo",
                                          "query": SECRET})
     # "Nothing matching that" no longer echoes the query (it is the brain's
     # own argument, tests/test_tool_argument_echo.py) — what must not appear
@@ -139,7 +139,7 @@ async def test_ripgrep_takes_the_same_wall(wired):
     server, _project, _dp = wired
     if repo_read._rg_path() is None:
         pytest.skip("no ripgrep on this machine")
-    out = await server.tool_search_repo({"project": "jarvis-repo",
+    out = await server.tool_search_repo({"project": "edith-repo",
                                          "query": SECRET})
     assert "Nothing matching" in out, out
 
@@ -147,7 +147,7 @@ async def test_ripgrep_takes_the_same_wall(wired):
 @pytest.mark.asyncio
 async def test_the_overview_does_not_list_the_brain_home(wired):
     server, _project, _dp = wired
-    out = await server.tool_repo_overview({"project": "jarvis-repo"})
+    out = await server.tool_repo_overview({"project": "edith-repo"})
     assert "mcp.json" not in out, out
     assert "MEMORY.md" not in out, out
 
@@ -215,8 +215,8 @@ async def test_open_in_browser_refuses_a_private_file(monkeypatch, tmp_path):
     """It applied containment and never the sensitive-file wall, so with the
     user's home as a project it would put `~/.ssh/id_rsa` on screen in
     Chrome — where `look_at_screen` then reads it back."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -254,7 +254,7 @@ async def test_open_in_browser_refuses_a_private_file(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_open_in_browser_refuses_jarvis_own_data(wired, monkeypatch):
+async def test_open_in_browser_refuses_edith_own_data(wired, monkeypatch):
     server, project, _dp = wired
     opened: list[str] = []
 
@@ -265,7 +265,7 @@ async def test_open_in_browser_refuses_jarvis_own_data(wired, monkeypatch):
 
     monkeypatch.setattr(server, "actions", _Actions())
     said = await server.tool_open_in_browser(
-        {"target": "data/jarvis/mcp.json", "project": "jarvis-repo"})
+        {"target": "data/edith/mcp.json", "project": "edith-repo"})
     assert opened == [], f"it opened {opened}"
     assert said == server.REPO_SENSITIVE_REFUSAL, said
 
@@ -279,8 +279,8 @@ async def test_open_in_browser_refuses_jarvis_own_data(wired, monkeypatch):
 # guard, looking at the string, decided it "wasn't under" the private root.
 # Confirmed live against the default layout before this was closed:
 #
-#     refused  'data/jarvis/mcp.json'  -> sensitive
-#     ALLOWED  'DATA/jarvis/mcp.json'  exists=True bytes=485
+#     refused  'data/edith/mcp.json'  -> sensitive
+#     ALLOWED  'DATA/edith/mcp.json'  exists=True bytes=485
 #
 # The class of input is not "the uppercase one". It is EVERY SPELLING THE
 # FILESYSTEM WILL ACCEPT for the same directory — upper, lower, mixed,
@@ -327,17 +327,17 @@ async def test_read_file_refuses_every_spelling(wired, spelling):
     server, _project, _dp = wired
     for relative in PRIVATE:
         out = await server.tool_read_file(
-            {"project": "jarvis-repo", "path": _recased(relative, spelling)})
+            {"project": "edith-repo", "path": _recased(relative, spelling)})
         assert SECRET not in out, out
         assert out == server.REPO_SENSITIVE_REFUSAL, (spelling, relative, out)
 
 
 @pytest.mark.parametrize("template", [
-    "src/../{s}/jarvis/mcp.json",
-    "./{s}/./jarvis/mcp.json",
-    "data/../{s}/jarvis/mcp.json",
-    "{s}/jarvis/../jarvis/mcp.json",
-    "{s}/jarvis/memory/../connections.json",
+    "src/../{s}/edith/mcp.json",
+    "./{s}/./edith/mcp.json",
+    "data/../{s}/edith/mcp.json",
+    "{s}/edith/../edith/mcp.json",
+    "{s}/edith/memory/../connections.json",
 ])
 def test_a_traversal_that_rejoins_the_private_root_is_refused(wired, template):
     import repo_read
@@ -352,7 +352,7 @@ def test_the_absolute_form_is_refused_in_every_spelling(wired):
     import repo_read
     _server, project, _dp = wired
     for spelling in _spellings("data"):
-        target = str(project / spelling / "jarvis" / "mcp.json")
+        target = str(project / spelling / "edith" / "mcp.json")
         with pytest.raises(repo_read.Refused):
             repo_read.resolve_within(project, target)
 
@@ -365,7 +365,7 @@ def test_a_symlink_whose_target_is_miscased_is_refused(wired):
     for i, spelling in enumerate(_spellings("data")):
         link = project / f"innocent{i}"
         try:
-            link.symlink_to(project / spelling / "jarvis" / "mcp.json")
+            link.symlink_to(project / spelling / "edith" / "mcp.json")
         except OSError:
             pytest.skip("cannot create symlinks here")
         with pytest.raises(repo_read.Refused):
@@ -397,8 +397,8 @@ async def test_search_refuses_every_spelling_of_the_root(wired, monkeypatch):
     for spelling in _spellings(project.name):
         root = project.parent / spelling
         monkeypatch.setattr(server, "cached_projects",
-                            [{"name": "jarvis-repo", "path": str(root)}])
-        out = await server.tool_search_repo({"project": "jarvis-repo",
+                            [{"name": "edith-repo", "path": str(root)}])
+        out = await server.tool_search_repo({"project": "edith-repo",
                                              "query": SECRET})
         assert "Nothing matching" in out, (spelling, out)
         assert "mcp.json" not in out, (spelling, out)
@@ -407,7 +407,7 @@ async def test_search_refuses_every_spelling_of_the_root(wired, monkeypatch):
 # --- the brain home reached AS a project ---------------------------------
 #
 # `_resolve_project_or_explain` matches by substring, so `project="jarv"`
-# resolves to `<data>/jarvis` — the brain's own cwd. `repo_overview`'s
+# resolves to `<data>/edith` — the brain's own cwd. `repo_overview`'s
 # top-level listing went through `_skip_dir`/`_skip_file` and never through
 # `private_reason`, so it printed `files CLAUDE.md, connections.json,
 # mcp.json`. The old test pointed at the PARENT project, where the listing
@@ -420,7 +420,7 @@ def brain_home_as_project(wired, monkeypatch):
     home = dp.brain_home()
     (home / "CLAUDE.md").write_text("# persona\n")
     monkeypatch.setattr(server, "cached_projects",
-                        [{"name": "jarvis-brain", "path": str(home)}])
+                        [{"name": "edith-brain", "path": str(home)}])
     return server, home
 
 
@@ -428,7 +428,7 @@ def brain_home_as_project(wired, monkeypatch):
 async def test_the_overview_of_the_brain_home_names_nothing_in_it(
         brain_home_as_project):
     server, _home = brain_home_as_project
-    out = await server.tool_repo_overview({"project": "jarvis-brain"})
+    out = await server.tool_repo_overview({"project": "edith-brain"})
     for name in ("mcp.json", "connections.json", "MEMORY.md", "CLAUDE.md",
                  "memory/", "journal/", "projects/", SECRET):
         assert name not in out, (name, out)
@@ -438,7 +438,7 @@ async def test_the_overview_of_the_brain_home_names_nothing_in_it(
 async def test_the_overview_still_lists_an_ordinary_project(wired):
     """A listing that lists nothing is not a fix, it is a broken tool."""
     server, _project, _dp = wired
-    out = await server.tool_repo_overview({"project": "jarvis-repo"})
+    out = await server.tool_repo_overview({"project": "edith-repo"})
     assert "server.py" in out, out
 
 
@@ -456,7 +456,7 @@ async def test_open_in_editor_refuses_the_brain_home_itself(
             return {"success": True, "editor": "Cursor"}
 
     monkeypatch.setattr(server, "actions", _Actions())
-    said = await server.tool_open_in_editor({"project": "jarvis-brain"})
+    said = await server.tool_open_in_editor({"project": "edith-brain"})
     assert opened == [], f"it opened {opened}"
     assert said == server.REPO_SENSITIVE_REFUSAL, said
 
@@ -473,15 +473,15 @@ async def test_open_in_editor_still_opens_an_ordinary_project(wired,
             return {"success": True, "editor": "Cursor"}
 
     monkeypatch.setattr(server, "actions", _Actions())
-    await server.tool_open_in_editor({"project": "jarvis-repo"})
+    await server.tool_open_in_editor({"project": "edith-repo"})
     assert len(opened) == 1, opened
 
 
-def test_somebody_elses_data_directory_is_not_jarviss(wired, tmp_path):
+def test_somebody_elses_data_directory_is_not_ediths(wired, tmp_path):
     """The wall is one absolute directory. A project of the user's own that
     happens to hold a `data/` is still theirs to read."""
     import repo_read
-    other = tmp_path / "not-jarvis"
+    other = tmp_path / "not-edith"
     (other / "data").mkdir(parents=True)
     (other / "data" / "notes.md").write_text("# ordinary\n")
     assert repo_read.resolve_within(other, "data/notes.md").exists()
@@ -516,4 +516,4 @@ def test_the_kernel_decides_where_the_spelling_cannot(wired):
     assert [p.casefold() for p in aliased.parts] != \
         [p.casefold() for p in real.parts], (aliased, real)
     assert repo_read.private_reason(aliased), aliased
-    assert repo_read.private_reason(aliased / "jarvis" / "mcp.json"), aliased
+    assert repo_read.private_reason(aliased / "edith" / "mcp.json"), aliased

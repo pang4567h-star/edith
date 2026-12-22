@@ -1,6 +1,6 @@
-"""JARVIS makes no Anthropic API calls, and no longer depends on the SDK.
+"""EDITH makes no Anthropic API calls, and no longer depends on the SDK.
 
-The README's headline promise is that JARVIS runs entirely on the user's
+The README's headline promise is that EDITH runs entirely on the user's
 Claude Code subscription. `requirements.txt` contradicted that by installing
 the `anthropic` package, which survived only because `server.py` imported it
 at module scope for a dispatch chain the brain + RunExecutor + TOOL_HANDLERS
@@ -31,7 +31,7 @@ ROOT = Path(__file__).parent.parent
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_WORKSPACE_ID", raising=False)
 
@@ -147,7 +147,7 @@ def test_settings_keys_rejects_unknown_name(client):
     assert r.json()["success"] is False
 
 
-def test_settings_keys_still_accepts_the_keys_jarvis_actually_uses(client):
+def test_settings_keys_still_accepts_the_keys_edith_actually_uses(client):
     c, server = client
     for name, value in (("FISH_API_KEY", "fish-abc"),
                         ("FISH_VOICE_ID", "voice-abc"),

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import importlib
     import server as server_module
     importlib.reload(server_module)
@@ -143,7 +143,7 @@ def test_a_symlink_in_the_token_path_is_refused_not_followed(client, tmp_path):
 
     Two things went wrong through one link: `chmod` followed it, so any file
     the user owns could be forced to 0600 by pointing the path at it; and
-    `read_text` followed it, so the token JARVIS then trusted was one the
+    `read_text` followed it, so the token EDITH then trusted was one the
     attacker wrote. Since the token now admits a caller to every
     state-changing route, that is the whole boundary.
     """
@@ -180,7 +180,7 @@ class _FakeBrain:
 
 def test_an_acting_tool_is_refused_outside_a_user_turn(client, monkeypatch):
     """The origin gate lives in the server, not the prompt: a hostile string in
-    somebody else's transcript must never be able to make JARVIS act."""
+    somebody else's transcript must never be able to make EDITH act."""
     c, server = client
     token = server.data_paths.ensure_tool_token()
     monkeypatch.setitem(server.TOOL_HANDLERS, "steer_session",

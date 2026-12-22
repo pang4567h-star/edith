@@ -8,9 +8,9 @@ import pytest_asyncio
 @pytest.fixture(autouse=True)
 def _never_spawn_a_real_brain(monkeypatch):
     """server.lifespan builds the brain but must not start `claude` under test."""
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     # Never load the real Whisper model in tests; local recognition has its own.
-    monkeypatch.setenv("JARVIS_STT", "browser")
+    monkeypatch.setenv("EDITH_STT", "browser")
 
 
 @pytest.fixture(autouse=True)
@@ -37,13 +37,13 @@ def _never_post_a_real_notification(monkeypatch, request):
 def _never_touch_the_real_projects_folder(monkeypatch, tmp_path):
     """No test may create a directory in the user's real ~/Projects.
 
-    `create_project` writes into JARVIS_PROJECTS_DIR (default ~/Projects) and
+    `create_project` writes into EDITH_PROJECTS_DIR (default ~/Projects) and
     will create that root if it is missing, so the default is redirected into
-    a tmp_path for every test — the same reasoning as JARVIS_DATA_DIR. A test
+    a tmp_path for every test — the same reasoning as EDITH_DATA_DIR. A test
     that wants its own root still sets the variable itself; this only fills in
     a safe default.
     """
-    monkeypatch.setenv("JARVIS_PROJECTS_DIR", str(tmp_path / "projects-root"))
+    monkeypatch.setenv("EDITH_PROJECTS_DIR", str(tmp_path / "projects-root"))
 
 
 @pytest.fixture(autouse=True)
@@ -54,22 +54,22 @@ def _never_write_to_the_live_dotenv(monkeypatch, tmp_path):
     repository's own .env, so a test that posted a preference silently
     rewrote the developer's real configuration — and a test written to
     prove `.env` line injection injected the line for real. Same reasoning
-    as JARVIS_DATA_DIR; a test that wants its own file still sets the
+    as EDITH_DATA_DIR; a test that wants its own file still sets the
     variable itself.
     """
-    monkeypatch.setenv("JARVIS_ENV_FILE", str(tmp_path / "dotenv" / ".env"))
+    monkeypatch.setenv("EDITH_ENV_FILE", str(tmp_path / "dotenv" / ".env"))
 
 
 @pytest.fixture(autouse=True)
 def _never_write_to_the_live_data_dir(monkeypatch, tmp_path):
     """No test may write into the user's real `data/`.
 
-    Most tests already set JARVIS_DATA_DIR (and still do — this only fills in
+    Most tests already set EDITH_DATA_DIR (and still do — this only fills in
     a safe default), but a test that merely drives the brain writes there too
     now that a rate-limit event is persisted: without this, running the suite
     overwrote the live usage reading with a fixture's fake one.
     """
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data-dir"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data-dir"))
 
 
 @pytest.fixture(autouse=True)
@@ -88,7 +88,7 @@ def _never_read_the_live_session_roster(monkeypatch, tmp_path):
     home = tmp_path / "home"
     monkeypatch.setattr(session_watch, "DEFAULT_ROOTS",
                         (str(home / ".claude"), str(home / ".claude-orcha")))
-    monkeypatch.delenv("JARVIS_CLAUDE_CONFIG_DIRS", raising=False)
+    monkeypatch.delenv("EDITH_CLAUDE_CONFIG_DIRS", raising=False)
 
 
 @pytest_asyncio.fixture(autouse=True)

@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
     import data_paths
     importlib.reload(data_paths)
@@ -20,7 +20,7 @@ def client(monkeypatch, tmp_path):
     importlib.reload(server)
     run_store.init_db()
     # The dashboard's own Origin: /ws/runs refuses a handshake from a page
-    # JARVIS does not serve. See test_web_security.py.
+    # EDITH does not serve. See test_web_security.py.
     with TestClient(server.app,
                     headers={"Origin": "http://localhost:5173"}) as c:
         yield c, server, run_store

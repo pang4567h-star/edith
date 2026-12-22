@@ -135,7 +135,7 @@ def test_summarize_assistant_handles_non_list_content():
 #
 # run_executor stored every stream-json line verbatim into
 # `run_events.payload`, and STREAM_LINE_LIMIT is 64 MiB — so one line could
-# be multiple MiB, permanently, in jarvis.db. A chatty build emits thousands
+# be multiple MiB, permanently, in edith.db. A chatty build emits thousands
 # of events.
 #
 # Truncating the LINE would be wrong: the stored payload is re-parsed (by
@@ -193,8 +193,8 @@ def test_a_line_that_is_long_from_sheer_count_still_gets_capped():
     assert len(capped) <= stream_parser.PAYLOAD_MAX_CHARS
     parsed = json.loads(capped)
     assert parsed["type"] == "user"
-    assert parsed["jarvis_truncated"] is True
-    assert parsed["jarvis_original_chars"] == len(line)
+    assert parsed["edith_truncated"] is True
+    assert parsed["edith_original_chars"] == len(line)
 
 
 def test_the_cap_is_documented_and_sane():

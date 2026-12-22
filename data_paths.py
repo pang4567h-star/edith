@@ -1,6 +1,6 @@
-"""Single source of truth for where JARVIS writes its data.
+"""Single source of truth for where EDITH writes its data.
 
-Set JARVIS_DATA_DIR to run an isolated instance without touching the
+Set EDITH_DATA_DIR to run an isolated instance without touching the
 live database.
 """
 
@@ -13,14 +13,14 @@ import time
 from pathlib import Path
 from typing import Optional
 
-log = logging.getLogger("jarvis.data_paths")
+log = logging.getLogger("edith.data_paths")
 
 _DEFAULT = Path(__file__).parent / "data"
 
 
 def data_dir() -> Path:
     """Return the data directory, creating it if needed."""
-    raw = os.getenv("JARVIS_DATA_DIR")
+    raw = os.getenv("EDITH_DATA_DIR")
     path = Path(raw).expanduser() if raw else _DEFAULT
     path.mkdir(parents=True, exist_ok=True)
     return path
@@ -28,10 +28,10 @@ def data_dir() -> Path:
 
 def db_path() -> Path:
     """Return the path to the main SQLite database."""
-    return data_dir() / "jarvis.db"
+    return data_dir() / "edith.db"
 
 
-_TEMPLATE_DIR = Path(__file__).parent / "jarvis_home"
+_TEMPLATE_DIR = Path(__file__).parent / "edith_home"
 _PERSONA_NAME = "CLAUDE.md"
 _SEED_NAME = ".claude-md-seed.json"
 _CONNECTIONS_NAME = "connections.json"
@@ -40,7 +40,7 @@ _CONNECTIONS_SEED_NAME = ".connections-seed.json"
 
 def brain_home() -> Path:
     """Where the brain lives: its cwd, its CLAUDE.md, and (later) its memory."""
-    return data_dir() / "jarvis"
+    return data_dir() / "edith"
 
 
 def persona_template_path() -> Path:
@@ -54,7 +54,7 @@ def persona_path() -> Path:
 
 
 def persona_seed_path() -> Path:
-    """What JARVIS last wrote into `persona_path`, as a hash.
+    """What EDITH last wrote into `persona_path`, as a hash.
 
     Beside the file rather than in the database on purpose: the pair travels
     together, a user who copies their brain home to a new machine carries the
@@ -75,13 +75,13 @@ def connections_path() -> Path:
     Beside CLAUDE.md and the generated mcp.json deliberately: the brain's home
     is where everything the brain reads lives, it is outside the repo (so a
     `git pull` cannot touch it), and it is already the directory a user is
-    pointed at when they want to change how JARVIS thinks.
+    pointed at when they want to change how EDITH thinks.
     """
     return brain_home() / _CONNECTIONS_NAME
 
 
 def connections_seed_path() -> Path:
-    """What JARVIS last wrote into `connections_path`, as a hash. See
+    """What EDITH last wrote into `connections_path`, as a hash. See
     `persona_seed_path` — same record, same reasons."""
     return brain_home() / _CONNECTIONS_SEED_NAME
 
@@ -95,13 +95,13 @@ def connections_seed_path() -> Path:
 # shipped, nobody has edited it and it is safe to replace; if they match
 # nothing, we assume the user wrote it and never touch it again.
 #
-# APPEND the new hash whenever jarvis_home/CLAUDE.md changes —
+# APPEND the new hash whenever edith_home/CLAUDE.md changes —
 # `test_every_template_this_project_has_shipped_is_listed` walks the file's
 # git history and fails with the exact line to paste. Forgetting is not a
 # crash: it silently marks that release's users "edited", and they receive no
 # further improvement.
 KNOWN_TEMPLATE_HASHES = frozenset({
-    "fa669514729ae29315c5b40a29587cc48e0636bf88b2e1e466ad21f3cfa0398a",  # brain home under JARVIS_DATA_DIR
+    "fa669514729ae29315c5b40a29587cc48e0636bf88b2e1e466ad21f3cfa0398a",  # brain home under EDITH_DATA_DIR
     "05e770673312b589529b570f63ec49167eb901d0363642040bef11411ed5ae43",  # announce what needs you now
     "4238420bdd91569b1c8598a5af81a0f9550cee52a5b166267c2ec9d6f645a9dd",  # remember, recall, project_note
     "4f924161c1fc104c339d027bc58cddf19396d520c0f29891937da00d23f60c59",  # answer_dialog
@@ -123,14 +123,16 @@ KNOWN_TEMPLATE_HASHES = frozenset({
     "092df6a5e43bc5ed0a31e9f79b1f77cc4849754d1f4ab4807bded122ab97ad5f",  # say "start fresh" when a memory is refused
     "ca9b3f7823812af26aa4a0e6d4e07b25a67b60b46ff69cb209ad98af88b206f8",  # learning: teach, lessons, skills
     "7cf1b37dda3ff10c43836851425ae44b57b7a7ca50d07b52992a44b2730299ae",  # learning: lessons scored against runs without them
+    "24ac07f0f19d51c3732c41bbdeaeae84b868137b53e0a514ce9feb017b486f3f",  # renamed EDITH: Korean, calm, no "sir"
 })
 
 # The same list, for the connections file. APPEND the new hash whenever
-# jarvis_home/connections.json changes —
+# edith_home/connections.json changes —
 # `test_every_connections_template_this_project_has_shipped_is_listed` walks
 # the file's git history and fails with the exact line to paste.
 KNOWN_CONNECTIONS_HASHES = frozenset({
     "8c27da80e7ea11fff914e9212823ff72294ad1ac7a5a2daf9e40c2bc095fa979",  # the doorway
+    "ff6cf05e94a6e31a290fc43ea3af276c6c81158c423e3756f118bb27262377fc",  # renamed EDITH
 })
 
 
@@ -143,7 +145,7 @@ def _sha256(data: bytes) -> str:
 
 
 def _recorded_seed_hash(seed: Path) -> Optional[str]:
-    """The hash of what JARVIS last wrote, or None if we cannot read one.
+    """The hash of what EDITH last wrote, or None if we cannot read one.
 
     Anything unreadable, corrupt or the wrong shape is None — "we do not
     know". Never a guess: the one thing this value must never do is claim a
@@ -191,10 +193,10 @@ def _record_seed(seed: Path, template: Path, digest: str) -> None:
         "sha256": digest,
         "written_at": time.time(),
         "template": str(template),
-        "note": (f"The sha256 of the {template.name} JARVIS wrote next to this "
-                 f"file. While they match, JARVIS keeps that file up to date "
+        "note": (f"The sha256 of the {template.name} EDITH wrote next to this "
+                 f"file. While they match, EDITH keeps that file up to date "
                  f"with the one it ships. Edit {template.name} and they stop "
-                 f"matching, and JARVIS never touches it again."),
+                 f"matching, and EDITH never touches it again."),
     }, indent=2) + "\n")
 
 
@@ -261,7 +263,7 @@ def _sync_template(template: Path, target: Path, seed: Path,
     recorded = _recorded_seed_hash(seed)
     if recorded is not None:
         unmodified = live_hash == recorded
-        why = "it still matches what JARVIS wrote"
+        why = "it still matches what EDITH wrote"
     else:
         # First run after this shipped: no record exists, so the bytes are the
         # only evidence. A version this project once shipped is provably
@@ -345,7 +347,7 @@ def ensure_memory_layout() -> Path:
 
 
 def lessons_path() -> Path:
-    """LESSONS.md: the approved lessons about how JARVIS works, which
+    """LESSONS.md: the approved lessons about how EDITH works, which
     `CLAUDE.md` `@`-imports beside MEMORY.md. Written by learning.py only."""
     return brain_home() / "LESSONS.md"
 
@@ -363,7 +365,7 @@ def tool_token_path() -> Path:
 def ensure_tool_token() -> str:
     """Create the loopback tool token if absent and return it.
 
-    The token is what admits a caller to JARVIS's acting tools and to every
+    The token is what admits a caller to EDITH's acting tools and to every
     state-changing HTTP route (see web_auth), so it is created with O_EXCL at
     mode 0600 directly — never briefly world-readable at umask permissions
     between write and chmod.
@@ -374,7 +376,7 @@ def ensure_tool_token() -> str:
     same fd. The old version did `path.chmod(); path.read_text()`, two
     lookups of a name an attacker could change in between — and both of them
     followed symlinks, so a link planted at this path meant any file the user
-    owns could be forced to 0600, and the token JARVIS then trusted was one
+    owns could be forced to 0600, and the token EDITH then trusted was one
     somebody else wrote.
 
     A path that is not a regular file this user owns raises, rather than

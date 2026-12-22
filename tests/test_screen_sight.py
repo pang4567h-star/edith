@@ -262,7 +262,7 @@ async def test_an_undeterminable_permission_still_tries(runner, monkeypatch):
 async def test_a_blank_frame_is_refused_rather_than_described(runner):
     """Without Screen Recording `screencapture` does not fail loudly — it can
     hand back a black or desktop-only frame. A tool that returns a black
-    rectangle and lets JARVIS confidently describe nothing is the exact
+    rectangle and lets EDITH confidently describe nothing is the exact
     failure this project has hit all night."""
     runner.bmp = _bmp(bytes(32 * 32 * 3))          # every pixel black
     with pytest.raises(real_screen.ScreenError) as caught:
@@ -377,13 +377,13 @@ async def test_the_window_list_names_the_app_the_title_and_which_is_front(
         monkeypatch):
     async def _run(*args, timeout):
         assert args[0] == "osascript"
-        return 0, ("Ghostty|||jarvis — main|||true\n"
+        return 0, ("Ghostty|||edith — main|||true\n"
                    "Chrome|||Dashboard|||false\n"), ""
 
     monkeypatch.setattr(real_screen, "_run", _run)
     windows = await asyncio.wait_for(real_screen.list_windows(), 5)
     assert [(w.app, w.title, w.frontmost) for w in windows] == [
-        ("Ghostty", "jarvis — main", True),
+        ("Ghostty", "edith — main", True),
         ("Chrome", "Dashboard", False)]
 
 
@@ -404,7 +404,7 @@ async def test_the_real_script_never_answers_an_empty_desk_silently():
     """The bug the original `get_active_windows()` shipped with, measured on
     this machine: without Accessibility, `windows of proc` fails for EVERY
     process, and a script that wraps each read in `try` swallows all of them —
-    exit 0, empty output. JARVIS then says "there are no windows open, sir"
+    exit 0, empty output. EDITH then says "there are no windows open, sir"
     while nine apps are running. The script must fail LOUDLY instead.
 
     This drives the real `osascript`, because it is the real `osascript` that
@@ -436,7 +436,7 @@ async def test_the_real_script_never_answers_an_empty_desk_silently():
 @pytest.mark.asyncio
 async def test_no_accessibility_is_said_plainly_not_reported_as_an_empty_desk(
         monkeypatch, code):
-    """An empty list would have JARVIS say "nothing is open", which is a lie
+    """An empty list would have EDITH say "nothing is open", which is a lie
     with a remedy attached. All three codes are ones this machine has actually
     produced for these System Events calls."""
     async def _run(*args, timeout):

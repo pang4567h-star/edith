@@ -1,11 +1,11 @@
-"""JARVIS saying when work he started has ended.
+"""EDITH saying when work he started has ended.
 
 Before this, the only subscriber to the run executor was the dashboard's
-WebSocket: JARVIS would start a run and then never mention it again.
+WebSocket: EDITH would start a run and then never mention it again.
 
 Two things are load-bearing.
 
-**Origin.** Only runs JARVIS himself started (origin "voice") are narrated.
+**Origin.** Only runs EDITH himself started (origin "voice") are narrated.
 The user runs plenty of other things — from the dashboard, from work mode,
 from a terminal — and those are not his to talk about.
 
@@ -36,8 +36,8 @@ FIXTURE = Path(__file__).parent / "fixtures" / "stream_success.jsonl"
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -80,7 +80,7 @@ async def _drain(server):
 # --- the origin gate on narration ----------------------------------------
 
 @pytest.mark.asyncio
-async def test_a_run_jarvis_started_is_announced(wired, monkeypatch):
+async def test_a_run_edith_started_is_announced(wired, monkeypatch):
     server = wired
     speech = FakeSpeech()
     monkeypatch.setattr(server, "speech", speech)
@@ -96,7 +96,7 @@ async def test_a_run_jarvis_started_is_announced(wired, monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("origin", ["api", "self", "dashboard", "", None])
-async def test_a_run_jarvis_did_not_start_is_not_announced(wired, monkeypatch,
+async def test_a_run_edith_did_not_start_is_not_announced(wired, monkeypatch,
                                                            origin):
     """The user runs things of their own. Those are not his to narrate."""
     server = wired
@@ -304,7 +304,7 @@ def _fake_claude(tmp_path: Path) -> str:
 
 @pytest.fixture
 def real_executor(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     import data_paths
     importlib.reload(data_paths)
     import run_store

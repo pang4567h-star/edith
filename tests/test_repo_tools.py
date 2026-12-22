@@ -4,7 +4,7 @@ The user's words: "I think he may also need a really fast way of reading into
 a repo. Like what if I'm asking questions about the repo itself? and maybe he
 should be able to open code files in VS Code or text editor."
 
-JARVIS could see what SESSIONS were doing and knew nothing about the CODE, so
+EDITH could see what SESSIONS were doing and knew nothing about the CODE, so
 "what does chitauri actually do" cost a whole spawned run — minutes, and a
 slice of the subscription, for a question a grep settles. These four tools are
 plain filesystem work: no model, no `claude`, instant.
@@ -53,8 +53,8 @@ class _Actions:
 @pytest.fixture
 def ready(monkeypatch, tmp_path):
     """A server with one real little repository on disk, and a fake editor."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -105,18 +105,18 @@ def no_ripgrep(monkeypatch):
 
 def test_the_tool_sets_still_agree(ready):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _fake, _project = ready
     for name in ("repo_overview", "search_repo", "read_file", "open_in_editor"):
         assert name in server.TOOL_HANDLERS
-        assert f"mcp__jarvis__{name}" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+        assert f"mcp__edith__{name}" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
 
 
 def test_only_the_opener_acts(ready):
-    """The three readers read and say, and nothing more — JARVIS answering
+    """The three readers read and say, and nothing more — EDITH answering
     "what is this project" off a watcher turn is the behaviour we want.
     `open_in_editor` puts a window on the user's screen, so it is gated."""
     server, _fake, _project = ready
@@ -324,7 +324,7 @@ async def test_a_large_file_is_bounded_and_says_so(ready):
 
     out = await server.tool_read_file({"project": "chitauri", "path": "big.py"})
 
-    # Asserted on the HEADER, which is JARVIS's own honest account of what he
+    # Asserted on the HEADER, which is EDITH's own honest account of what he
     # returned. Asserting "truncated" anywhere in the result would pass on
     # `_wrap_untrusted`'s own trailing note — a tool that handed back the
     # whole file and let the wrapper quietly chop it would still look fine.

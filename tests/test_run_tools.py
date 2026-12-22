@@ -1,6 +1,6 @@
-"""`run_status` and `cancel_run` — JARVIS checking on, and stopping, his own work.
+"""`run_status` and `cancel_run` — EDITH checking on, and stopping, his own work.
 
-A run id is a UUID. Nobody says one out loud and JARVIS never reads one out,
+A run id is a UUID. Nobody says one out loud and EDITH never reads one out,
 so both tools have to work from what a person would actually say: a project
 name, a few words out of the prompt, or "that one" meaning the thing he just
 started. Resolution is shared with `_resolve_project_or_explain`'s rule —
@@ -19,8 +19,8 @@ import pytest
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -294,7 +294,7 @@ async def test_cancel_of_an_already_finished_run_is_honest(wired, monkeypatch):
 @pytest.mark.asyncio
 async def test_cancel_reports_a_run_that_finished_in_the_race(wired,
                                                               monkeypatch):
-    """The executor returns False when the run went terminal first. JARVIS
+    """The executor returns False when the run went terminal first. EDITH
     must not claim to have stopped something that finished on its own."""
     server, store = wired
     ex = _Executor(store, answer=False)
@@ -373,13 +373,13 @@ def test_run_status_is_readable_by_anyone_and_cancel_is_not(wired):
 
 def test_the_three_tool_sets_still_agree(wired):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _store = wired
     for name in ("run_status", "cancel_run"):
-        assert f"mcp__jarvis__{name}" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+        assert f"mcp__edith__{name}" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
 
 
 @pytest.mark.asyncio

@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-import jarvis_mcp
+import edith_mcp
 
 REPO = Path(__file__).resolve().parents[1]
 
 
 class Server:
-    """Drive jarvis_mcp.py over its stdio pipes, as the CLI does."""
+    """Drive edith_mcp.py over its stdio pipes, as the CLI does."""
 
     # `call()` blocks on readline(), so a child that never answers would hang
     # the whole suite rather than fail it — and a test that hangs has told you
@@ -25,7 +25,7 @@ class Server:
 
     def __init__(self, env):
         self.p = subprocess.Popen(
-            [sys.executable, str(REPO / "jarvis_mcp.py")],
+            [sys.executable, str(REPO / "edith_mcp.py")],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, bufsize=1, env=env, cwd=str(REPO))
         self._watchdog = threading.Timer(self.DEADLINE_SEC, self._expire)
@@ -101,8 +101,8 @@ def env_for(tmp_path, fake_endpoint):
     token = tmp_path / "tool-token"
     token.write_text("s3cret")
     env = dict(os.environ)
-    env.update({"JARVIS_TOOL_URL": f"http://127.0.0.1:{port}/internal/tool",
-                "JARVIS_TOOL_TOKEN_FILE": str(token)})
+    env.update({"EDITH_TOOL_URL": f"http://127.0.0.1:{port}/internal/tool",
+                "EDITH_TOOL_TOKEN_FILE": str(token)})
     return env, calls, holder
 
 
@@ -112,7 +112,7 @@ def test_initialize_handshake_and_tool_listing(env_for):
     try:
         r = s.call("initialize", {"protocolVersion": "2024-11-05",
                                   "capabilities": {}, "clientInfo": {"name": "t"}})
-        assert r["result"]["serverInfo"]["name"] == "jarvis"
+        assert r["result"]["serverInfo"]["name"] == "edith"
         assert "tools" in r["result"]["capabilities"]
         s.notify("notifications/initialized")
 
@@ -158,8 +158,8 @@ def test_an_unreachable_server_is_reported_not_raised(tmp_path):
     token = tmp_path / "t"
     token.write_text("x")
     env = dict(os.environ)
-    env.update({"JARVIS_TOOL_URL": "http://127.0.0.1:1/internal/tool",
-                "JARVIS_TOOL_TOKEN_FILE": str(token)})
+    env.update({"EDITH_TOOL_URL": "http://127.0.0.1:1/internal/tool",
+                "EDITH_TOOL_TOKEN_FILE": str(token)})
     s = Server(env)
     try:
         s.call("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}})
@@ -229,31 +229,31 @@ def test_a_notification_for_an_unknown_method_gets_no_reply(env_for):
 
 def test_loopback_https_endpoint_builds_an_unverified_ssl_context():
     for host in ("127.0.0.1", "[::1]", "localhost"):
-        ctx = jarvis_mcp._ssl_context_for(f"https://{host}:8340/internal/tool")
+        ctx = edith_mcp._ssl_context_for(f"https://{host}:8340/internal/tool")
         assert ctx is not None
         assert ctx.check_hostname is False
         assert ctx.verify_mode == ssl.CERT_NONE
 
 
 def test_bracketed_ipv6_loopback_https_endpoint_builds_an_unverified_context():
-    ctx = jarvis_mcp._ssl_context_for("https://[::1]:8340/internal/tool")
+    ctx = edith_mcp._ssl_context_for("https://[::1]:8340/internal/tool")
     assert ctx is not None
     assert ctx.verify_mode == ssl.CERT_NONE
 
 
 def test_non_loopback_https_endpoint_keeps_certificate_verification():
-    ctx = jarvis_mcp._ssl_context_for("https://example.com:8340/internal/tool")
+    ctx = edith_mcp._ssl_context_for("https://example.com:8340/internal/tool")
     assert ctx is None
 
 
 def test_http_endpoint_needs_no_ssl_context():
-    assert jarvis_mcp._ssl_context_for("http://127.0.0.1:8340/internal/tool") is None
+    assert edith_mcp._ssl_context_for("http://127.0.0.1:8340/internal/tool") is None
 
 
 # --- letting the brain SEE something --------------------------------------
 #
 # The brain is `claude -p` with `--tools` set to an ALLOWLIST naming only
-# JARVIS's own MCP tools, so it has no Read tool: handing it the PATH of a PNG
+# EDITH's own MCP tools, so it has no Read tool: handing it the PATH of a PNG
 # would hand it a string it can do nothing whatever with. The one route an
 # image has into that process is an MCP `image` content block on a tool
 # result.

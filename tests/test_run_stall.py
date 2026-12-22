@@ -3,10 +3,10 @@
 The failure, verbatim from a live session:
 
     User:   is it still building
-    JARVIS: Finished about a minute ago, sir — the site's ready in the
+    EDITH: Finished about a minute ago, sir — the site's ready in the
             project folder.
     User:   there's no way though I mean that happened very fast
-    JARVIS: That's what run_status reports, sir — done and successful.
+    EDITH: That's what run_status reports, sir — done and successful.
 
 `~/Projects/tony-starks-website/` held `.git` and `README.md`. The run had
 loaded an interactive planning skill, asked one clarifying question, and
@@ -107,8 +107,8 @@ def test_malformed_events_do_not_raise():
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store

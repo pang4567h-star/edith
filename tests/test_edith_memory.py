@@ -2,12 +2,12 @@ import pytest
 from pathlib import Path
 
 import data_paths
-import jarvis_memory as jm
+import edith_memory as jm
 
 
 @pytest.fixture
 def home(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     data_paths.ensure_memory_layout()
     return data_paths.brain_home()
 
@@ -120,7 +120,7 @@ def test_add_to_index_preserves_hand_written_prose(home):
     # generated lines must survive the round trip untouched.
     path = home / "MEMORY.md"
     path.write_text(
-        "# What JARVIS remembers\n\n"
+        "# What EDITH remembers\n\n"
         "Tony asked me to always check the chitauri staging env before prod.\n\n"
         "- [Old fact](old-fact.md) — some hook\n"
     )

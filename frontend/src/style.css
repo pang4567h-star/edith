@@ -35,7 +35,7 @@ html, body {
   z-index: 10;
 }
 
-#jarvis-label {
+#edith-label {
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -483,7 +483,7 @@ html, body {
 #hush[hidden] { display: none; }
 
 /* ── HUD (circular interface) ─────────────────────────────────────────── */
-#jarvis-label { display: none; }       /* the name now sits in the core */
+#edith-label { display: none; }       /* the name now sits in the core */
 
 .hud-panel {
   position: fixed;
@@ -572,7 +572,7 @@ html, body {
 }
 #hud-caption > div.show { opacity: 1; }
 #hud-cap-user { font-size: 15px; color: rgba(200, 230, 240, 0.75); }
-#hud-cap-jarvis {
+#hud-cap-edith {
   font-size: 19px;
   color: rgb(150, 235, 255);
   text-shadow: 0 0 10px rgba(60, 200, 255, 0.7);

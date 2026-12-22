@@ -11,14 +11,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 @pytest.fixture
 def migrated(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
     importlib.reload(run_store)
     run_store.init_db()
 
-    conn = sqlite3.connect(str(tmp_path / "jarvis.db"))
+    conn = sqlite3.connect(str(tmp_path / "edith.db"))
     conn.executescript("""
         CREATE TABLE dispatches (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,7 +88,7 @@ def test_migrate_preserves_prompt_and_origin(migrated):
 
 
 def test_migrate_noop_without_dispatches_table(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store

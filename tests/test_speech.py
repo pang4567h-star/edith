@@ -323,7 +323,7 @@ async def test_single_word_during_speech_does_not_barge_in_but_cancel_word_does(
     ("say it again", "replay"),
     ("repeat", "replay"),
     ("repeat that", "replay"),
-    ("sorry Jarvis what did you say", "replay"),
+    ("sorry Edith what did you say", "replay"),
     ("say that again I'm sorry", "replay"),
     ("come again", "replay"),
     ("one more time", "replay"),
@@ -407,7 +407,7 @@ async def test_replay_with_nothing_said_yet_returns_false(h):
 @pytest.mark.asyncio
 async def test_replay_resynthesizes_the_same_words_when_audio_is_gone(h):
     """The audio can go away (synth failure, or eviction after a long
-    session). The words JARVIS actually said must still come back -- not a
+    session). The words EDITH actually said must still come back -- not a
     fresh, possibly different, brain-generated answer."""
     s = h.sched
     u = await s.say("The build is green.")
@@ -428,7 +428,7 @@ async def test_replay_resynthesizes_the_same_words_when_audio_is_gone(h):
 
 @pytest.mark.asyncio
 async def test_replay_via_user_final_barges_in_current_speech(h):
-    """"Say that again" while JARVIS is mid-sentence on something else stops
+    """"Say that again" while EDITH is mid-sentence on something else stops
     that utterance immediately rather than queuing the replay behind it."""
     s = h.sched
     old = await s.say("The first thing I said.")
@@ -804,7 +804,7 @@ def test_first_chunk_cuts_early_at_a_strong_break():
 # ── final-review fixes ─────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_a_lost_ack_does_not_mute_jarvis_forever():
+async def test_a_lost_ack_does_not_mute_edith_forever():
     """One missing `played` (dead tab, parked AudioContext) used to pin the
     current utterance forever. The ack watchdog abandons it."""
     from speech import SpeechScheduler
@@ -1001,7 +1001,7 @@ async def test_two_novel_words_are_unaffected_by_the_stem_rule(h):
 #     21:51:33  User (echo, ignored): run
 #
 # Each was the FIRST WORD of the user's reply, delivered by Chrome as a final
-# on its own because the endpointer closed a segment when JARVIS's voice
+# on its own because the endpointer closed a segment when EDITH's voice
 # tailed off. Both words were in what he had just said ("nothing's running
 # now", "that run finished"). One token, fully matching, zero novel: the
 # classifier called it an echo and the start of the sentence was eaten. The
@@ -1082,7 +1082,7 @@ def _he_is_saying(s, t, text, *, sent_ago=0.1):
 
 def test_a_word_heard_while_a_chunk_is_playing_is_an_echo():
     """The bug, executed against the real scheduler. `run` arrives one tenth
-    of a second after JARVIS's chunk went out and before the client has said
+    of a second after EDITH's chunk went out and before the client has said
     it finished — that is his own voice in the room, not a person."""
     s, t = _scheduler_with_clock()
     _he_is_saying(s, t, "the run finished four minutes ago")
@@ -1150,7 +1150,7 @@ async def test_an_ack_beyond_what_was_sent_is_ignored(h, caplog):
     assert len(u.chunks) == 5 and u.played == -1
     assert u.sent == 1, "prefetch=2 holds everything past chunk 1"
     sent_before = len(h.audio())
-    with caplog.at_level(logging.WARNING, logger="jarvis.speech"):
+    with caplog.at_level(logging.WARNING, logger="edith.speech"):
         await s.played(u.id, 9999)
     await asyncio.sleep(0.1)
     assert u.played == -1, "nothing has been played; a forged index must not say otherwise"

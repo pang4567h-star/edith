@@ -1,11 +1,11 @@
-"""The review surface: what JARVIS proposes, and what JARVIS produced.
+"""The review surface: what EDITH proposes, and what EDITH produced.
 
 `builds.py` is the producer — it writes the spec into the project and spawns
 the session that writes the phased plan. This module is the *reader*, and it
 exists because of one thing the user said out loud:
 
-    "JARVIS needs to open a clean/simple UI for specs and plans for people to
-    actually see it and communicate feedback to JARVIS by voice."
+    "EDITH needs to open a clean/simple UI for specs and plans for people to
+    actually see it and communicate feedback to EDITH by voice."
 
 `superpowers:brainstorming` has a hard human-approval gate, and the gate is
 there to get a *human's* approval. You cannot approve a sixty-line spec that
@@ -19,7 +19,7 @@ Three things are load-bearing.
    resolves to the same section on both sides of the conversation, so there
    is exactly ONE function that numbers a document — `sections_of` — and both
    readers call it: the `/api/specs` payload the page renders, and the
-   `review_document` tool JARVIS answers from. Neither counts headings for
+   `review_document` tool EDITH answers from. Neither counts headings for
    itself. Numbering is a pure function of the file's text: no clock, no
    database, no ordering that a second reader could get wrong.
 
@@ -62,7 +62,7 @@ APPROVAL_DIR = "docs/superpowers/approvals"
 # file in the repo" to "the things this surface is about".
 DOCUMENT_DIRS = (builds.SPEC_DIR, builds.PLAN_DIR)
 
-# A spec is written by JARVIS from a conversation; a plan is written by the
+# A spec is written by EDITH from a conversation; a plan is written by the
 # session from the spec. They are read differently, so they are told apart.
 KIND_OF_DIR = {builds.SPEC_DIR: "spec", builds.PLAN_DIR: "plan"}
 
@@ -92,7 +92,7 @@ class Section:
     """One numbered, top-level section of a document.
 
     `number` is what the user says out loud. It is 1-based, contiguous, and
-    derived from nothing but the text — which is why the page and JARVIS
+    derived from nothing but the text — which is why the page and EDITH
     cannot disagree about it.
     """
     number: int
@@ -197,7 +197,7 @@ def parse_document(text: str) -> Document:
 
 def sections_of(text: str) -> list[Section]:
     """The numbered sections of a document. THE numbering — see the module
-    docstring. Both the page and JARVIS come through here."""
+    docstring. Both the page and EDITH come through here."""
     return parse_document(text).sections
 
 
@@ -475,10 +475,10 @@ def read_document(project_path: str, relative: str) -> dict | None:
 
 
 def outline(project_path: str, relative: str) -> list[tuple[int, str]]:
-    """(number, title) for every section — the list JARVIS reads from.
+    """(number, title) for every section — the list EDITH reads from.
 
     Deliberately built out of `read_document`, not out of a second parse: the
-    guarantee that a number means the same thing to the user and to JARVIS is
+    guarantee that a number means the same thing to the user and to EDITH is
     that there is one parse and both sides are handed its output.
     """
     doc = read_document(project_path, relative)

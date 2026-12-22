@@ -1,10 +1,10 @@
 """
-Browser integration tests for JARVIS.
+Browser integration tests for EDITH.
 
 Exercises the browser pipeline: search, visit, screenshot.
 
 NOT RUN BY DEFAULT. Every test here is marked `browser` and deselected in
-pytest.ini, because they visit real URLs and `JarvisBrowser` launches
+pytest.ini, because they visit real URLs and `EdithBrowser` launches
 `headless=False` on purpose — so running them opens browser windows on your
 desk and needs the network. Run them deliberately:
 
@@ -28,7 +28,7 @@ import pytest_asyncio
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from browser import JarvisBrowser, SearchResult, PageContent
+from browser import EdithBrowser, SearchResult, PageContent
 
 
 def _has_network() -> bool:
@@ -52,7 +52,7 @@ pytestmark = pytest.mark.browser
 @pytest_asyncio.fixture
 async def browser():
     """Create and clean up a browser instance."""
-    b = JarvisBrowser()
+    b = EdithBrowser()
     yield b
     await b.close()
 
@@ -121,7 +121,7 @@ async def test_browser_visit_invalid_url(browser):
 @pytest.mark.skipif(not NETWORK_AVAILABLE, reason=SKIP_REASON)
 async def test_browser_screenshot(browser):
     """Screenshot produces a valid PNG file."""
-    tmp_path = tempfile.mktemp(suffix=".png", prefix="jarvis_test_ss_")
+    tmp_path = tempfile.mktemp(suffix=".png", prefix="edith_test_ss_")
 
     try:
         result_path = await browser.screenshot("https://example.com", path=tmp_path)
@@ -192,6 +192,6 @@ def test_browse_action_keywords():
 @pytest.mark.asyncio
 async def test_browser_close_idempotent():
     """Closing browser multiple times should not error."""
-    b = JarvisBrowser()
+    b = EdithBrowser()
     await b.close()
     await b.close()  # Should not raise

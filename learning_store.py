@@ -1,4 +1,4 @@
-"""What JARVIS has learned, and the evidence for it. SQLite, in jarvis.db.
+"""What EDITH has learned, and the evidence for it. SQLite, in edith.db.
 
 Four kinds of row:
 
@@ -6,11 +6,11 @@ Four kinds of row:
   that raised, a skill that failed, code the user had evaluated. It is the
   raw material and is never edited.
 - a LESSON is a sentence of advice distilled from experiences (or told to
-  JARVIS by the user), with a scope: `runs` lessons are handed to future
-  Claude Code runs, `brain` lessons go into LESSONS.md for JARVIS himself.
+  EDITH by the user), with a scope: `runs` lessons are handed to future
+  Claude Code runs, `brain` lessons go into LESSONS.md for EDITH himself.
   Each carries its own track record — how often it was applied and how often
   the work it was applied to succeeded.
-- a SKILL is a small Python function JARVIS wrote and tested, versioned: an
+- a SKILL is a small Python function EDITH wrote and tested, versioned: an
   improvement is a new row, never an overwrite, so the version that worked
   yesterday is always still there.
 - a SKILL CASE is an input a skill failed on — the regression suite that
@@ -18,7 +18,7 @@ Four kinds of row:
 
 Lessons and skills move through one status enum: `candidate` (learned, not
 yet trusted), `active` (in use), `retired` (kept as history, used by
-nothing). Unlike memory (jarvis_memory.py) this is not prose the user edits
+nothing). Unlike memory (edith_memory.py) this is not prose the user edits
 by hand: it is machine-kept evidence, so it lives with the other machine
 records. The user's say over it is approve / retire, by voice or HTTP.
 """

@@ -28,7 +28,7 @@ def _mcp_inventory():
     --mcp-config that starts comes back `{"name": …, "status": "connected"}`
     with its tools named `mcp__<server>__<tool>`; one whose command does not
     exist comes back `"status": "failed"` and contributes no tools. Both
-    halves matter — the failed half is the whole reason JARVIS reads this
+    halves matter — the failed half is the whole reason EDITH reads this
     event at all.
 
     A server named `broken-*` here plays the failed case, since a stand-in

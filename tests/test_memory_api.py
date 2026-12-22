@@ -20,16 +20,16 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def api(monkeypatch, tmp_path):
-    """A server with an isolated JARVIS_DATA_DIR, and no real brain."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    """A server with an isolated EDITH_DATA_DIR, and no real brain."""
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
-    import jarvis_memory
+    import edith_memory
     import run_store
     import server as server_module
     importlib.reload(server_module)
     with TestClient(server_module.app) as client:
-        yield client, jarvis_memory, data_paths, run_store
+        yield client, edith_memory, data_paths, run_store
 
 
 # --- The snapshot ---------------------------------------------------------

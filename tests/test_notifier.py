@@ -218,6 +218,6 @@ async def test_windows_text_travels_as_environment_data_never_as_script(monkeypa
     assert script == notifier._WINDOWS_SCRIPT
     assert all(payload not in a for a in argv)
     env = capture["kwargs"]["env"]
-    assert env["JARVIS_NOTIFY_MESSAGE"] == payload
-    assert (env["JARVIS_NOTIFY_TITLE"], env["JARVIS_NOTIFY_SUBTITLE"]) == ("T", "S")
+    assert env["EDITH_NOTIFY_MESSAGE"] == payload
+    assert (env["EDITH_NOTIFY_TITLE"], env["EDITH_NOTIFY_SUBTITLE"]) == ("T", "S")
     assert "CreateTextNode" in script, "inserted as text, never as markup"

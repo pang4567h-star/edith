@@ -68,8 +68,8 @@ def test_pid_alive_distinguishes_this_process_from_a_dead_one(tmp_path):
 def test_encode_cwd_replaces_every_non_alphanumeric_including_dots(tmp_path):
     """The `/`→`-` shortcut misses dots and would never find a worktree
     transcript. Verified against the live path."""
-    assert sw.encode_cwd("/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard") == \
-        "-Users-e-Projects-jarvis--claude-worktrees-runs-dashboard"
+    assert sw.encode_cwd("/Users/e/Projects/edith/.claude/worktrees/runs-dashboard") == \
+        "-Users-e-Projects-edith--claude-worktrees-runs-dashboard"
     assert sw.encode_cwd("/a/b.c") == "-a-b-c"
 
 
@@ -77,9 +77,9 @@ def test_project_name_resolves_a_claude_code_worktree_to_its_repo_name():
     """Claude Code creates worktrees under `<repo>/.claude/worktrees/<branch>`.
     Verified live: a plain `Path(cwd).name` on such a path yields the
     worktree/branch name ("runs-dashboard"), not the repo the user actually
-    means ("jarvis"), so `resolve("jarvis")` found nothing."""
-    cwd = "/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard"
-    assert sw.project_name(cwd) == "jarvis"
+    means ("edith"), so `resolve("edith")` found nothing."""
+    cwd = "/Users/e/Projects/edith/.claude/worktrees/runs-dashboard"
+    assert sw.project_name(cwd) == "edith"
 
 
 def test_project_name_is_unaffected_for_a_normal_non_worktree_path():
@@ -89,7 +89,7 @@ def test_project_name_is_unaffected_for_a_normal_non_worktree_path():
 
 
 def test_config_roots_includes_both_defaults_and_the_env_extras(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_CLAUDE_CONFIG_DIRS", f"{tmp_path}/x{os.pathsep}{tmp_path}/y")
+    monkeypatch.setenv("EDITH_CLAUDE_CONFIG_DIRS", f"{tmp_path}/x{os.pathsep}{tmp_path}/y")
     roots = sw.config_roots()
     names = [r.name for r in roots]
     assert ".claude" in names and ".claude-orcha" in names
@@ -597,7 +597,7 @@ def test_identical_titles_and_identical_states_fall_all_the_way_to_age(tmp_path,
 
 def test_every_generated_voice_name_resolves_to_exactly_one_session(tmp_path, all_alive):
     """The whole point of naming by topic/state instead of age: every name
-    JARVIS speaks must be a name the user can hand straight back and have it
+    EDITH speaks must be a name the user can hand straight back and have it
     resolve unambiguously -- otherwise this rebuilds the dead-end
     disambiguation loop that was already fixed once. Build one snapshot that
     mixes every naming strategy (topic, state, and age) plus a lone
@@ -687,7 +687,7 @@ def test_resolve_returns_one_match_for_an_unambiguous_name(tmp_path, all_alive):
 
 
 def test_resolve_returns_every_candidate_when_ambiguous_it_never_guesses(tmp_path, all_alive):
-    """JARVIS must ask, not pick .first — getting this wrong steers the wrong
+    """EDITH must ask, not pick .first — getting this wrong steers the wrong
     session, which is unrecoverable."""
     snap = _two_hammers(tmp_path)
     matches = snap.resolve("hammer")
@@ -736,17 +736,17 @@ def test_resolve_prefers_exact_project_match_over_a_substring_sibling(tmp_path, 
 def test_resolve_finds_a_worktree_session_by_its_real_repo_name(tmp_path, all_alive):
     """End-to-end: a session whose cwd is a Claude Code worktree must be
     reachable by the repo's real name, not by the worktree/branch directory
-    name. Verified live: `resolve("jarvis")` on a worktree cwd returned []
+    name. Verified live: `resolve("edith")` on a worktree cwd returned []
     before this fix."""
     root = tmp_path / ".claude"
-    cwd = "/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard"
+    cwd = "/Users/e/Projects/edith/.claude/worktrees/runs-dashboard"
     write_roster(root, pid=os.getpid(), session_id="s", cwd=cwd, name="runs-dashboard-1")
     write_transcript(root, cwd=cwd, session_id="s", title="T", last_prompt="P")
 
     snap = sw.build_snapshot(roots=[root])
 
-    assert snap.sessions[0].project == "jarvis"
-    assert [s.session_id for s in snap.resolve("jarvis")] == ["s"]
+    assert snap.sessions[0].project == "edith"
+    assert [s.session_id for s in snap.resolve("edith")] == ["s"]
 
 
 def test_by_project_groups_conversations_the_way_a_person_talks(tmp_path, all_alive):
@@ -876,10 +876,10 @@ def test_only_a_real_question_counts_as_needing_you(label, text, expected):
 
 # --- answering our own disambiguation question ------------------------------
 #
-# Found live: JARVIS asked "the newer or the older?", the user said "the newer
+# Found live: EDITH asked "the newer or the older?", the user said "the newer
 # one", and resolve returned BOTH again — the project name is a substring of
 # every one of its own voice names. The ask-which-one flow was a dead end and
-# JARVIS said he could not pick.
+# EDITH said he could not pick.
 
 def _two_named(tmp_path, project, cwd="/p/proj"):
     root = tmp_path / ".claude"
@@ -910,11 +910,11 @@ def test_a_qualified_answer_with_filler_words_still_picks_one(tmp_path, all_aliv
     assert [s.voice_name for s in got] == ["the newer webapp-fresh"]
 
 
-# --- excluding JARVIS's own brain from the roster ----------------------------
+# --- excluding EDITH's own brain from the roster ----------------------------
 #
 # Measured live: the brain process registers in the roster like any Claude
 # Code session -- `entrypoint="sdk-cli"`, cwd = the brain home directory,
-# name "jarvis" -- and without this exclusion it turned up as one of the
+# name "edith" -- and without this exclusion it turned up as one of the
 # user's own conversations, exactly the bug spawned runs had before they were
 # filtered out (tests/test_runs_are_not_conversations.py).
 
@@ -922,21 +922,21 @@ def test_brain_cwd_matches_data_paths_brain_home(monkeypatch, tmp_path):
     """`sw._brain_cwd()` reimplements `data_paths.brain_home()` without its
     `mkdir` side effect, because session_watch polls once a second and must
     stay pure filesystem *reading*. Kept honest against the real thing."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     assert sw._brain_cwd() == str(data_paths.brain_home())
 
 
 def test_the_brains_own_process_is_excluded_from_the_snapshot(tmp_path, monkeypatch):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     root = tmp_path / ".claude"
-    brain_cwd = str(tmp_path / "data" / "jarvis")
+    brain_cwd = str(tmp_path / "data" / "edith")
     write_roster(root, pid=os.getpid(), session_id="brain", cwd=brain_cwd,
-                 name="jarvis", entrypoint="sdk-cli")
+                 name="edith", entrypoint="sdk-cli")
     write_roster(root, pid=os.getpid() + 1, session_id="real",
-                 cwd="/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard",
-                 name="jarvis-94")
-    write_transcript(root, cwd="/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard",
+                 cwd="/Users/e/Projects/edith/.claude/worktrees/runs-dashboard",
+                 name="edith-94")
+    write_transcript(root, cwd="/Users/e/Projects/edith/.claude/worktrees/runs-dashboard",
                      session_id="real", title="T", last_prompt="P")
 
     snap = sw.build_snapshot(roots=[root])
@@ -944,30 +944,30 @@ def test_the_brains_own_process_is_excluded_from_the_snapshot(tmp_path, monkeypa
     assert [s.session_id for s in snap.sessions] == ["real"]
 
 
-def test_a_real_project_named_jarvis_is_not_excluded_by_name_alone(tmp_path, monkeypatch):
+def test_a_real_project_named_edith_is_not_excluded_by_name_alone(tmp_path, monkeypatch):
     """The cwd match is the deciding signal, checked before any name check --
-    this user has a real project called "jarvis", and a name-based check
+    this user has a real project called "edith", and a name-based check
     would wrongly sweep that conversation up too."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     root = tmp_path / ".claude"
-    cwd = "/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard"
-    write_roster(root, pid=os.getpid(), session_id="user-jarvis", cwd=cwd, name="jarvis")
-    write_transcript(root, cwd=cwd, session_id="user-jarvis", title="T", last_prompt="P")
+    cwd = "/Users/e/Projects/edith/.claude/worktrees/runs-dashboard"
+    write_roster(root, pid=os.getpid(), session_id="user-edith", cwd=cwd, name="edith")
+    write_transcript(root, cwd=cwd, session_id="user-edith", title="T", last_prompt="P")
 
     snap = sw.build_snapshot(roots=[root])
 
-    assert [s.session_id for s in snap.sessions] == ["user-jarvis"]
+    assert [s.session_id for s in snap.sessions] == ["user-edith"]
 
 
 def test_the_brain_cwd_alone_without_sdk_cli_entrypoint_is_not_excluded(tmp_path, monkeypatch):
     """A terminal `claude` session that happens to be run FROM the brain
     home directory (unlikely, but not impossible) is not the brain unless it
     was also launched the way the brain is launched."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     root = tmp_path / ".claude"
-    brain_cwd = str(tmp_path / "data" / "jarvis")
+    brain_cwd = str(tmp_path / "data" / "edith")
     write_roster(root, pid=os.getpid(), session_id="not-the-brain", cwd=brain_cwd,
-                 name="jarvis", entrypoint="cli")
+                 name="edith", entrypoint="cli")
     write_transcript(root, cwd=brain_cwd, session_id="not-the-brain",
                      title="T", last_prompt="P")
 
@@ -1017,7 +1017,7 @@ def test_a_non_string_title_or_prompt_does_not_raise(field, key):
 def test_one_bad_line_does_not_freeze_the_snapshot(tmp_path, monkeypatch):
     """The visible failure, end to end: a poll that raises leaves the LAST
     snapshot standing and nothing on the page says so."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     root = tmp_path / ".claude"
     write_roster(root, pid=os.getpid(), session_id="s", cwd="/p/one", name="one")
     path = write_transcript(root, cwd="/p/one", session_id="s",
@@ -1088,7 +1088,7 @@ def test_a_transcript_under_the_second_root_is_still_found(tmp_path):
     transcript live under only one of them. `_pick_primary` chooses by
     liveness and recency, not by which root has the file, so looking only
     under `primary.root` reported a busy conversation as `fresh` — "not
-    started" — which is the one state JARVIS never announces.
+    started" — which is the one state EDITH never announces.
     """
     a, b = tmp_path / ".claude", tmp_path / ".claude-orcha"
     write_roster(a, pid=os.getpid(), session_id="s", cwd="/p/one", name="one",
@@ -1125,7 +1125,7 @@ def test_subagents_under_the_second_root_are_still_counted(tmp_path):
 def test_a_symlinked_data_dir_does_not_turn_the_brain_into_a_conversation(
         tmp_path, monkeypatch):
     """`_is_own_brain` compared paths textually. A symlinked
-    `JARVIS_DATA_DIR` — the ordinary shape when data lives on another
+    `EDITH_DATA_DIR` — the ordinary shape when data lives on another
     volume — spells the same directory two ways, and the brain then appeared
     in the roster as one of the user's own conversations.
     """
@@ -1133,7 +1133,7 @@ def test_a_symlinked_data_dir_does_not_turn_the_brain_into_a_conversation(
     real.mkdir()
     link = tmp_path / "linked-data"
     link.symlink_to(real, target_is_directory=True)
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(link))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(link))
     brain_home = sw.brain_cwd()
     Path(brain_home).mkdir(parents=True, exist_ok=True)
     # The process registers the path it actually resolved to.
@@ -1141,14 +1141,14 @@ def test_a_symlinked_data_dir_does_not_turn_the_brain_into_a_conversation(
 
     root = tmp_path / ".claude"
     write_roster(root, pid=os.getpid(), session_id="the-brain",
-                 cwd=through_the_link, name="jarvis", entrypoint="sdk-cli")
+                 cwd=through_the_link, name="edith", entrypoint="sdk-cli")
     write_transcript(root, cwd=through_the_link, session_id="the-brain",
                      title="T", last_prompt="P")
 
     snap = sw.build_snapshot(roots=[root])
 
     assert snap.sessions == [], (
-        "JARVIS's own brain was listed as one of the user's conversations")
+        "EDITH's own brain was listed as one of the user's conversations")
 
 
 # ── names and badges are re-derived once the runs are gone ────────────────
@@ -1162,7 +1162,7 @@ def test_excluding_runs_renames_what_is_left(tmp_path, monkeypatch):
     down was told about "the newer" and "the older" one — and then only one
     of them survived the filter.
     """
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     root = tmp_path / ".claude"
     run_id = "11111111-2222-4333-8444-555555555555"
     write_roster(root, pid=os.getpid(), session_id="the-users-window",
@@ -1186,7 +1186,7 @@ def test_excluding_runs_renames_what_is_left(tmp_path, monkeypatch):
 
 
 def test_excluding_nothing_is_the_same_snapshot(tmp_path, monkeypatch):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     root = tmp_path / ".claude"
     write_roster(root, pid=os.getpid(), session_id="s", cwd="/p/one", name="one")
     write_transcript(root, cwd="/p/one", session_id="s", title="T",

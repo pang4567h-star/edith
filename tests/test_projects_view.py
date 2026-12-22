@@ -112,26 +112,26 @@ def test_a_project_with_no_known_path_never_calls_exists():
 
 def test_primary_path_is_the_most_recently_active_one():
     views = pv.build_project_views(
-        [_session("old", "jarvis", "/old/jarvis", since=100.0),
-         _session("new", "jarvis", "/new/jarvis", since=900.0)],
+        [_session("old", "edith", "/old/edith", since=100.0),
+         _session("new", "edith", "/new/edith", since=900.0)],
         [], exists=ALWAYS_EXISTS)
-    assert views[0].primary_path == "/new/jarvis"
-    assert views[0].paths == ["/new/jarvis", "/old/jarvis"]
+    assert views[0].primary_path == "/new/edith"
+    assert views[0].paths == ["/new/edith", "/old/edith"]
 
 
 def test_primary_path_considers_runs_too():
     views = pv.build_project_views(
-        [_session("s", "jarvis", "/old/jarvis", since=100.0)],
-        [_run("jarvis", "/new/jarvis", created_at=900.0)],
+        [_session("s", "edith", "/old/edith", since=100.0)],
+        [_run("edith", "/new/edith", created_at=900.0)],
         exists=ALWAYS_EXISTS)
-    assert views[0].primary_path == "/new/jarvis"
+    assert views[0].primary_path == "/new/edith"
 
 
 def test_primary_path_ties_break_alphabetically():
     views = pv.build_project_views(
-        [_session("a", "jarvis", "/b/jarvis"), _session("b", "jarvis", "/a/jarvis")],
+        [_session("a", "edith", "/b/edith"), _session("b", "edith", "/a/edith")],
         [], exists=ALWAYS_EXISTS)
-    assert views[0].primary_path == "/a/jarvis"
+    assert views[0].primary_path == "/a/edith"
 
 
 # --- needs_you and active ------------------------------------------------------

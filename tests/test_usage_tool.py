@@ -9,12 +9,12 @@ Two rules, and both are about not making a number up.
 
 * Absence is a state. `usage_store` preserves "never observed" as
   `utilization: None` precisely so nobody renders it as a full green gauge,
-  and the spoken path must not undo that. No reading means JARVIS SAYS there
+  and the spoken path must not undo that. No reading means EDITH SAYS there
   is no reading — never zero, which is a confident falsehood the user would
   plan his day on.
 * A threshold warning is not a limit. `allowed_warning` means "you have
   passed a utilisation threshold". This project has already been bitten once
-  by treating one of those as being cut off — it muted JARVIS completely.
+  by treating one of those as being cut off — it muted EDITH completely.
 
 And it is spoken, so a reset time is a DAY and a clock, never a timestamp.
 """
@@ -28,8 +28,8 @@ import pytest
 
 @pytest.fixture
 def ready(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -90,13 +90,13 @@ def _freeze(monkeypatch, server, usage_store, at: datetime = FROZEN_NOW):
 
 def test_the_three_tool_sets_still_agree(ready):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _usage = ready
     assert "usage_status" in server.TOOL_HANDLERS
-    assert "mcp__jarvis__usage_status" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+    assert "mcp__edith__usage_status" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
 
 
 def test_asking_how_much_is_left_does_not_depend_on_who_is_talking(ready):

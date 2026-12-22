@@ -1,6 +1,6 @@
 """
 speech.py — the mouth. A sentence splitter for streamed text and a scheduler
-that owns every utterance JARVIS makes (see spec §4).
+that owns every utterance EDITH makes (see spec §4).
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Awaitable, Callable, Optional
 
-log = logging.getLogger("jarvis.speech")
+log = logging.getLogger("edith.speech")
 
 _ABBREVIATIONS = {
     "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "inc", "ltd",
@@ -211,7 +211,7 @@ def wav_seconds(data: Optional[bytes]) -> float:
 def ack_floor_seconds(audio: Optional[bytes]) -> float:
     return min((mp3_seconds(audio) or wav_seconds(audio)) * ACK_FLOOR_FACTOR, ACK_FLOOR_MAX_SEC)
 
-# A one- or two-word utterance whose every token JARVIS just said is only an
+# A one- or two-word utterance whose every token EDITH just said is only an
 # echo if it arrived while that speech was still coming out of the speaker.
 # Chrome's endpointer, on a room mic, closes a segment when his voice tails
 # off and hands the user's FIRST word over as a final on its own: "now", "run"
@@ -265,8 +265,8 @@ def _tokens(text: str) -> list[str]:
 # related — "what did you mean by that", "what do you mean", "can you
 # explain that again", "say more about that". Those go to the brain like any
 # other turn.
-_REPLAY_FILLER = frozenset({"sorry", "jarvis", "please", "um", "uh", "i'm",
-                            "자비스", "자비스야", "저기", "음", "어"})
+_REPLAY_FILLER = frozenset({"sorry", "edith", "please", "um", "uh", "i'm",
+                            "이디스", "이디스야", "에디스", "저기", "음", "어"})
 _REPLAY_TRIGGERS = frozenset({
     ("say", "that", "again"),
     ("say", "it", "again"),
@@ -381,7 +381,7 @@ class _Spoken:
 
 
 class SpeechScheduler:
-    """Owns the mouth. Everything JARVIS says goes through here (spec §4)."""
+    """Owns the mouth. Everything EDITH says goes through here (spec §4)."""
 
     def __init__(self, synthesize: Synthesize, emit: Emit, *,
                  prepare: Optional[Callable[[str], str]] = None, prefetch: int = 2,
@@ -584,13 +584,13 @@ class SpeechScheduler:
             self._cancel_window_open = False
 
     def classify(self, text: str, *, allow_cancel: bool = True, allow_replay: bool = True) -> str:
-        """'echo' (JARVIS hearing himself), 'cancel', 'replay' ("say that
+        """'echo' (EDITH hearing himself), 'cancel', 'replay' ("say that
         again" — see `_is_replay_request`), or 'speech'."""
         toks = _tokens(text)
         if not toks:
             return "echo"
         # DELIBERATELY before `_recent` is consulted: a cancel word heard
-        # while the window is open cancels, even if JARVIS himself has just
+        # while the window is open cancels, even if EDITH himself has just
         # said it. Three reasons, and they are worth writing down because
         # this reads like the bug above and is not one.
         #
@@ -800,7 +800,7 @@ class SpeechScheduler:
         exempted while it is `_last_spoken`, but a newer completed utterance
         displaces it from that role) — the same words are re-synthesized
         instead of silently doing nothing. Still no brain turn, and the
-        words are still the ones JARVIS actually said, not a regeneration.
+        words are still the ones EDITH actually said, not a regeneration.
 
         Returns False when nothing has been said yet this session.
         """

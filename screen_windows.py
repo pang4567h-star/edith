@@ -34,7 +34,7 @@ from ctypes import wintypes
 from screen import (BLANK_SAMPLE_EDGE, MAX_SHOT_BYTES, MAX_WINDOWS,
                     SHOT_MAX_EDGE, ScreenError, Shot, Window, _is_blank)
 
-log = logging.getLogger("jarvis.screen")
+log = logging.getLogger("edith.screen")
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
 _gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)

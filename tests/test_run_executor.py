@@ -52,7 +52,7 @@ def _fake_claude_lines(tmp_path: Path, lines: list[str], exit_code: int = 0) -> 
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -427,7 +427,7 @@ async def test_cancelling_a_queued_run_is_not_logged_as_an_error(env, caplog):
     queued = await ex.spawn("second", "proj", str(tmp), "api")
     await asyncio.sleep(0.1)
 
-    with caplog.at_level(logging.INFO, logger="jarvis.run_executor"):
+    with caplog.at_level(logging.INFO, logger="edith.run_executor"):
         assert await ex.cancel(queued) is True
         await ex.cancel(first)
         await asyncio.sleep(0.3)
@@ -538,21 +538,21 @@ def test_command_forks_when_resuming(env):
 
 def test_command_respects_skip_permissions_opt_out(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_SKIP_PERMISSIONS", "false")
+    monkeypatch.setenv("EDITH_SKIP_PERMISSIONS", "false")
     importlib.reload(mod)
     ex = mod.RunExecutor(store, claude_path="claude")
     assert "--dangerously-skip-permissions" not in ex._command("run-1", None)
 
 
 # -- explicit model selection ------------------------------------------------
-# --model is now always explicit: explicit argument, else JARVIS_RUN_MODEL,
+# --model is now always explicit: explicit argument, else EDITH_RUN_MODEL,
 # else "sonnet" — and the flag itself must never be omitted, since relying on
 # the CLI's own default silently changed behaviour once before (brain.py's
 # BrainConfig sets the same precedent for the voice path).
 
 def test_command_always_includes_an_explicit_model_flag(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.delenv("JARVIS_RUN_MODEL", raising=False)
+    monkeypatch.delenv("EDITH_RUN_MODEL", raising=False)
     ex = mod.RunExecutor(store, claude_path="claude")
     cmd = ex._command("run-1", None)
     assert "--model" in cmd
@@ -568,7 +568,7 @@ def test_command_uses_explicit_model_argument(env):
 
 def test_command_falls_back_to_env_model(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_RUN_MODEL", "opus")
+    monkeypatch.setenv("EDITH_RUN_MODEL", "opus")
     ex = mod.RunExecutor(store, claude_path="claude")
     cmd = ex._command("run-1", None)
     assert cmd[cmd.index("--model") + 1] == "opus"
@@ -576,7 +576,7 @@ def test_command_falls_back_to_env_model(env, monkeypatch):
 
 def test_command_explicit_argument_overrides_env(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_RUN_MODEL", "opus")
+    monkeypatch.setenv("EDITH_RUN_MODEL", "opus")
     ex = mod.RunExecutor(store, claude_path="claude")
     cmd = ex._command("run-1", None, model="haiku")
     assert cmd[cmd.index("--model") + 1] == "haiku"
@@ -612,7 +612,7 @@ async def test_explicit_model_reaches_the_child_argv(env):
 @pytest.mark.asyncio
 async def test_spawn_without_model_falls_back_to_env(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_RUN_MODEL", "opus")
+    monkeypatch.setenv("EDITH_RUN_MODEL", "opus")
     marker = tmp / "argv.json"
     ex = mod.RunExecutor(store, claude_path=_argv_capturing_claude(tmp, marker))
     run_id = await ex.spawn("do a thing", "proj", str(tmp), "api")
@@ -626,7 +626,7 @@ async def test_spawn_without_model_falls_back_to_env(env, monkeypatch):
 async def test_spawn_with_neither_falls_back_to_sonnet_and_flag_always_present(
         env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.delenv("JARVIS_RUN_MODEL", raising=False)
+    monkeypatch.delenv("EDITH_RUN_MODEL", raising=False)
     marker = tmp / "argv.json"
     ex = mod.RunExecutor(store, claude_path=_argv_capturing_claude(tmp, marker))
     run_id = await ex.spawn("do a thing", "proj", str(tmp), "api")
@@ -757,7 +757,7 @@ async def test_prompt_is_delivered_via_stdin(env):
 # ANTHROPIC_API_KEY for the older lookup paths. The CLI silently PREFERS an
 # inherited key over the subscription login — `claude auth status` still says
 # loggedIn: true while apiKeySource flips to the env key and the account's
-# email and organisation go blank — so every run JARVIS spawned was billed to
+# email and organisation go blank — so every run EDITH spawned was billed to
 # the paid API instead of the user's subscription, with nothing to show for it
 # in the output. Nothing here should ever be able to regress to inheriting.
 # ---------------------------------------------------------------------------
@@ -800,7 +800,7 @@ async def test_a_run_still_gets_the_ordinary_environment(env, monkeypatch):
     store, mod, tmp = env
     marker = tmp / "child_env_ordinary.json"
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/keep/me")
-    monkeypatch.setenv("JARVIS_MARKER", "kept")
+    monkeypatch.setenv("EDITH_MARKER", "kept")
 
     claude = _script(
         tmp, "env_dumping_claude_2.py",
@@ -817,7 +817,7 @@ async def test_a_run_still_gets_the_ordinary_environment(env, monkeypatch):
     assert child.get("PATH") == os.environ["PATH"]
     assert child.get("HOME") == os.environ["HOME"]
     assert child.get("CLAUDE_CONFIG_DIR") == "/keep/me"
-    assert child.get("JARVIS_MARKER") == "kept"
+    assert child.get("EDITH_MARKER") == "kept"
 
 
 def test_the_scrub_is_shared_with_the_brain_not_copied():
@@ -1058,7 +1058,7 @@ def test_the_module_default_timeout_is_finite_and_generous(env):
 
 def test_the_default_timeout_is_overridable_by_env(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_RUN_TIMEOUT_SEC", "42")
+    monkeypatch.setenv("EDITH_RUN_TIMEOUT_SEC", "42")
     assert mod.RunExecutor(store, claude_path="claude")._default_timeout == 42
 
 
@@ -1417,7 +1417,7 @@ async def test_cancelling_does_not_freeze_the_loop(env, monkeypatch):
 @pytest.mark.asyncio
 async def test_a_multi_megabyte_event_is_not_stored_verbatim(env):
     """`run_events.payload` is permanent. STREAM_LINE_LIMIT is 64 MiB, so one
-    line could put several MiB into jarvis.db for good, and a chatty build
+    line could put several MiB into edith.db for good, and a chatty build
     emits thousands of events."""
     store, mod, tmp = env
     import stream_parser
@@ -1695,7 +1695,7 @@ def test_the_idle_bound_is_generous_enough_for_a_real_build(env):
 
 def test_the_idle_bound_is_overridable_by_env(env, monkeypatch):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_RUN_IDLE_SEC", "90")
+    monkeypatch.setenv("EDITH_RUN_IDLE_SEC", "90")
     ex = mod.RunExecutor(store, claude_path="claude")
     assert ex._idle_sec == 90.0
 
@@ -1703,7 +1703,7 @@ def test_the_idle_bound_is_overridable_by_env(env, monkeypatch):
 @pytest.mark.parametrize("bad", ["0", "-5", "not-a-number"])
 def test_the_idle_bound_cannot_be_switched_off(env, monkeypatch, bad):
     store, mod, tmp = env
-    monkeypatch.setenv("JARVIS_RUN_IDLE_SEC", bad)
+    monkeypatch.setenv("EDITH_RUN_IDLE_SEC", bad)
     ex = mod.RunExecutor(store, claude_path="claude")
     assert ex._idle_sec == float(mod._IDLE_OUTPUT_SEC)
 

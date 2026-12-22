@@ -17,7 +17,7 @@ __pycache__/
 *.db
 data/*.jsonl
 data/active_session.json
-data/.jarvis_output.txt
+data/.edith_output.txt
 
 # Certificates
 *.pem
@@ -40,7 +40,7 @@ context/
 
 # Author-local working notes. `.agents/` is where cross-agent session
 # summaries live, and where this repo keeps research, milestone checklists
-# and other material that is useful to whoever is building JARVIS but is
+# and other material that is useful to whoever is building EDITH but is
 # nobody else's business. Local by default: nothing under it is published.
 .agents/
 # Generated from those summaries, and it links into them. Same rule.

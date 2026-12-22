@@ -1,13 +1,13 @@
 """The review surface: numbered sections, recorded approval, both states.
 
-`specs.py` is the producer for the SPECS tab and for the two tools JARVIS
+`specs.py` is the producer for the SPECS tab and for the two tools EDITH
 answers with. Four properties are load-bearing, and each has a test that
 fails if it is removed:
 
-1. **One numbering, two readers.** The page and JARVIS both get their section
+1. **One numbering, two readers.** The page and EDITH both get their section
    numbers from `specs.sections_of`. If the page ever computed its own, "drop
    five" would mean two different things on the two sides. Delete the shared
-   call and `test_the_page_and_jarvis_are_handed_the_same_numbering` fails.
+   call and `test_the_page_and_edith_are_handed_the_same_numbering` fails.
 2. **Approval is a file.** A restart cannot forget that the user said yes, and
    a revision cannot inherit the yes the old text was given.
 3. **Progress comes off the plan's checkboxes**, through `builds.parse_plan` —
@@ -353,9 +353,9 @@ def test_read_document_refuses_a_path_it_could_not_contain(project):
     assert specs.read_document(str(root), "../../../etc/passwd") is None
 
 
-def test_the_outline_jarvis_hears_is_the_numbering_the_page_shows(project):
+def test_the_outline_edith_hears_is_the_numbering_the_page_shows(project):
     """One function, two readers. This is the guarantee that "change three"
-    means the same section to the user and to JARVIS."""
+    means the same section to the user and to EDITH."""
     root, relative = project
     page = specs.read_document(str(root), relative)
     spoken = specs.outline(str(root), relative)

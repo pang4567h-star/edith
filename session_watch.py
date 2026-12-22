@@ -4,7 +4,7 @@ Three levels, and the distinction matters: a *process* is one `claude`; a
 *conversation* is one `sessionId` and one transcript; a *project* is one cwd.
 Measured on 2026-09-03, 17 live processes were 14 conversations in 10
 projects — three processes shared one hammer conversation. Counting processes
-is what made JARVIS miscount sessions out loud, so speech uses conversations.
+is what made EDITH miscount sessions out loud, so speech uses conversations.
 
 Pure filesystem reading: no asyncio, no server imports, no LLM. Every parse is
 failure-tolerant, because these files are written live by other processes and
@@ -32,7 +32,7 @@ DEFAULT_ROOTS = ("~/.claude", "~/.claude-orcha")
 def config_roots() -> list[Path]:
     """Every directory that may hold a `sessions/` roster, in priority order."""
     roots = [Path(r).expanduser() for r in DEFAULT_ROOTS]
-    extra = os.getenv("JARVIS_CLAUDE_CONFIG_DIRS", "")
+    extra = os.getenv("EDITH_CLAUDE_CONFIG_DIRS", "")
     for raw in extra.split(os.pathsep):
         raw = raw.strip()
         if raw:
@@ -329,7 +329,7 @@ UNKNOWN = "unknown"      # alive, but the roster carries no status for it
 # peer message over the inbox socket is exactly what a session waiting on
 # input wants, so it stays answerable rather than getting waved off as
 # needing a human hand. An unrecognised reason is likewise treated as
-# answerable by default — JARVIS attempts it and reports the real outcome,
+# answerable by default — EDITH attempts it and reports the real outcome,
 # rather than refusing something he could have done because the string
 # didn't happen to be on this list yet.
 HUMAN_HAND_REASONS = ("permission", "dialog", "trust", "login", "auth")
@@ -443,7 +443,7 @@ class SessionState:
 #   wearing a fact's clothes.
 #
 # Signals deliberately NOT used: transcript size (a long conversation is an
-# old one, not an active one) and whether JARVIS spawned it (his own runs are
+# old one, not an active one) and whether EDITH spawned it (his own runs are
 # filtered out of the roster upstream, in server._snapshot_or_empty, so they
 # never reach this rule at all).
 PRIMARY_MARGIN_SEC = 120.0
@@ -568,7 +568,7 @@ def project_name(cwd: str) -> str:
     Claude Code creates worktrees under `<repo>/.claude/worktrees/<branch>`, so
     a plain `Path(cwd).name` on such a path yields the branch/worktree name
     (e.g. "runs-dashboard") instead of the repo the user actually means (e.g.
-    "jarvis"). When the path contains a `.claude/worktrees` segment, the
+    "edith"). When the path contains a `.claude/worktrees` segment, the
     project is the directory name that PRECEDES `.claude`.
 
     This covers Claude Code's own worktree convention ONLY. A worktree created
@@ -619,8 +619,8 @@ def _origin(entry: RosterEntry) -> str:
 
 
 def brain_cwd() -> str:
-    """Where JARVIS's own brain process runs: `data_paths.brain_home()`
-    (`<JARVIS_DATA_DIR>/jarvis`), computed here WITHOUT importing
+    """Where EDITH's own brain process runs: `data_paths.brain_home()`
+    (`<EDITH_DATA_DIR>/edith`), computed here WITHOUT importing
     `data_paths` and without its `mkdir` side effect.
 
     This module stays pure filesystem *reading* — it is polled once a second
@@ -629,9 +629,9 @@ def brain_cwd() -> str:
     exact lockstep with `data_paths.brain_home()` by
     `test_brain_cwd_matches_data_paths_brain_home` in the test suite.
     """
-    raw = os.getenv("JARVIS_DATA_DIR")
+    raw = os.getenv("EDITH_DATA_DIR")
     base = Path(raw).expanduser() if raw else (Path(__file__).parent / "data")
-    return str(base / "jarvis")
+    return str(base / "edith")
 
 
 # The private spelling this module has always used. `usage_scan` needs the
@@ -641,13 +641,13 @@ _brain_cwd = brain_cwd
 
 
 def _is_own_brain(entry: RosterEntry) -> bool:
-    """True for JARVIS's own brain process, never a user conversation.
+    """True for EDITH's own brain process, never a user conversation.
 
     Measured live: the brain registers with `entrypoint="sdk-cli"` and a cwd
     exactly equal to the brain home directory. The cwd match is checked
-    FIRST and is the deciding signal — a roster `name` of "jarvis" is NOT
-    used, because a user can legitimately have a project called "jarvis"
-    (this user does, at .../Projects/jarvis) and a name-based check would
+    FIRST and is the deciding signal — a roster `name` of "edith" is NOT
+    used, because a user can legitimately have a project called "edith"
+    (this user does, at .../Projects/edith) and a name-based check would
     wrongly exclude that real conversation too.
     """
     if entry.entrypoint != "sdk-cli":
@@ -661,7 +661,7 @@ def _is_own_brain(entry: RosterEntry) -> bool:
 def _same_dir(a: str, b: str) -> bool:
     """Two spellings of one directory.
 
-    `realpath`, not a textual compare: `JARVIS_DATA_DIR` pointing at a
+    `realpath`, not a textual compare: `EDITH_DATA_DIR` pointing at a
     symlink — the ordinary shape when data lives on another volume — spells
     the brain's home one way here and another way in the roster entry the
     process wrote, and the brain then appeared as one of the user's own
@@ -906,7 +906,7 @@ class Snapshot:
     def excluding(self, session_ids) -> "Snapshot":
         """This snapshot without those conversations, RE-DERIVED.
 
-        For JARVIS's own `claude -p` runs, which register in the roster like
+        For EDITH's own `claude -p` runs, which register in the roster like
         anything else (measured 2026-09-04: `entrypoint: "sdk-cli"`,
         `kind: "interactive"`). Dropping the rows is not enough on its own,
         because the two things computed ACROSS a project — the voice name and
@@ -988,7 +988,7 @@ class Snapshot:
         # Found live: asked "which one?", the user said "the newer one", and
         # the substring rule below matched BOTH candidates again — the project
         # name is inside every one of its own voice names — so the question
-        # looped forever and JARVIS said he could not pick. The ask-which-one
+        # looped forever and EDITH said he could not pick. The ask-which-one
         # flow was a dead end.
         #
         # So: if every distinguishing word the user said appears in a voice
@@ -1018,12 +1018,12 @@ def build_snapshot(entries: list[RosterEntry] | None = None,
     """Read everything and reduce it to conversations.
 
     Processes are grouped by `sessionId`: measured live, 17 processes were 14
-    conversations. The conversation is the unit JARVIS names and counts.
+    conversations. The conversation is the unit EDITH names and counts.
     """
     import time as _time
     if entries is None:
         entries = read_roster(roots)
-    # JARVIS's own brain registers in the roster like any Claude Code
+    # EDITH's own brain registers in the roster like any Claude Code
     # session; it is never one of the user's conversations. Filtered here
     # (not in `read_roster`, whose contract is EVERY well-formed entry) so
     # every caller of `build_snapshot` gets user-facing conversations only.
@@ -1041,7 +1041,7 @@ def build_snapshot(entries: list[RosterEntry] | None = None,
         # `_pick_primary` chooses by liveness and recency and knows nothing
         # about which root holds the transcript, so a session registered in
         # both roots with its file under the second one read as `fresh` —
-        # "not started" — which is the one state JARVIS never announces.
+        # "not started" — which is the one state EDITH never announces.
         roots_here = _roots_of(group, primary)
         recap = _first_recap(roots_here, primary.cwd, session_id)
         state, needs = _derive_state(group, recap)
@@ -1089,7 +1089,7 @@ class SessionWatcher:
     """Polls the roster and publishes only the transitions worth speaking about.
 
     Startup is silent by construction: the first poll fills `_previous` without
-    emitting, so JARVIS never greets you by reciting the fourteen sessions that
+    emitting, so EDITH never greets you by reciting the fourteen sessions that
     were already open.
     """
 

@@ -12,7 +12,7 @@ from contextlib import closing
 from data_paths import db_path
 from run_store import RunStatus
 
-log = logging.getLogger("jarvis.migrations")
+log = logging.getLogger("edith.migrations")
 
 STATUS_MAP = {
     "pending": RunStatus.QUEUED,

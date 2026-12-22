@@ -1,13 +1,13 @@
 """Opening the result: a browser, or a terminal.
 
 `actions.py` has been able to do this since the first version — it was never
-wired to the tool-based brain, so JARVIS could build a site and then not show
+wired to the tool-based brain, so EDITH could build a site and then not show
 it to anybody. The user's words: "he will need to be able to read output from
 sessions to be able to open up results in browser."
 
 The dangerous half is `file://`. A target is text an LLM wrote, possibly
 echoing something a spawned run said, so an absolute path is never opened on
-trust — it is resolved and proved to sit inside a directory JARVIS already
+trust — it is resolved and proved to sit inside a directory EDITH already
 knows as a project.
 
 NOTHING in this file may launch a browser or a terminal: `actions` is mocked
@@ -48,8 +48,8 @@ class _Actions:
 @pytest.fixture
 def ready(monkeypatch, tmp_path):
     """A server with one project on disk and a recording `actions`."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -74,13 +74,13 @@ def ready(monkeypatch, tmp_path):
 
 def test_the_three_tool_sets_still_agree(ready):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _fake, _project = ready
     for name in ("open_in_browser", "open_in_terminal"):
         assert name in server.TOOL_HANDLERS
         assert name in server.ACTING_TOOLS, "it acts; the origin gate applies"
-        assert f"mcp__jarvis__{name}" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+        assert f"mcp__edith__{name}" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
 
 
 @pytest.mark.asyncio
@@ -143,7 +143,7 @@ async def test_a_bare_filename_resolves_against_the_named_project(ready):
 @pytest.mark.asyncio
 async def test_a_bare_filename_resolves_against_the_run_just_started(ready):
     """"open index.html" straight after "build me a site" must mean the site
-    JARVIS just built, and nothing else on the machine."""
+    EDITH just built, and nothing else on the machine."""
     server, fake, project = ready
     run_id = server.run_store.create_run("build", "tony-starks-website",
                                          str(project), "voice")
@@ -286,17 +286,17 @@ async def test_no_project_named_asks(ready):
 @pytest.mark.asyncio
 async def test_chrome_is_the_default_when_nothing_is_configured(ready, monkeypatch):
     server, fake, _project = ready
-    monkeypatch.delenv("JARVIS_DEFAULT_BROWSER", raising=False)
+    monkeypatch.delenv("EDITH_DEFAULT_BROWSER", raising=False)
     await server.tool_open_in_browser({"target": "https://example.com"})
     assert fake.browsers == ["chrome"]
 
 
 @pytest.mark.asyncio
 async def test_the_configured_default_is_honoured(ready, monkeypatch):
-    """The repo's existing convention — a JARVIS_* environment variable — and
+    """The repo's existing convention — a EDITH_* environment variable — and
     read at call time, so setting it does not need a restart."""
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "firefox")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "firefox")
     await server.tool_open_in_browser({"target": "https://example.com"})
     assert fake.browsers == ["firefox"]
 
@@ -304,7 +304,7 @@ async def test_the_configured_default_is_honoured(ready, monkeypatch):
 @pytest.mark.asyncio
 async def test_a_browser_named_for_one_call_beats_the_default(ready, monkeypatch):
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "chrome")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "chrome")
     await server.tool_open_in_browser({"target": "https://example.com",
                                        "browser": "Firefox"})
     assert fake.browsers == ["firefox"]
@@ -314,7 +314,7 @@ async def test_a_browser_named_for_one_call_beats_the_default(ready, monkeypatch
 async def test_a_file_from_a_project_goes_to_the_chosen_browser_too(ready,
                                                                     monkeypatch):
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "firefox")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "firefox")
     out = await server.tool_open_in_browser({"target": "index.html",
                                              "project": "tony-starks-website"})
     assert fake.browsers == ["firefox"]
@@ -337,7 +337,7 @@ async def test_a_nonsense_default_falls_back_rather_than_breaking(ready,
                                                                   monkeypatch):
     """A typo in .env must not stop pages opening — but it is logged."""
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "netscape")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "netscape")
     await server.tool_open_in_browser({"target": "https://example.com"})
     assert fake.browsers == ["chrome"]
 
@@ -353,11 +353,11 @@ async def test_his_own_interface_is_not_opened_where_the_mic_is_dead(ready,
                                                                      monkeypatch,
                                                                      url):
     """`frontend/src/voice.ts` is built on webkitSpeechRecognition, which
-    Firefox does not implement. Opening JARVIS there gives the user a page
-    whose microphone can never work, and he would conclude JARVIS is broken.
+    Firefox does not implement. Opening EDITH there gives the user a page
+    whose microphone can never work, and he would conclude EDITH is broken.
     Say why; do not do it silently."""
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "firefox")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "firefox")
     out = await server.tool_open_in_browser({"target": url})
     assert fake.browser == [], "it opened his own UI where the mic is dead"
     assert "Chrome" in out and "microphone" in out
@@ -367,7 +367,7 @@ async def test_his_own_interface_is_not_opened_where_the_mic_is_dead(ready,
 async def test_his_own_interface_opens_perfectly_well_in_chrome(ready,
                                                                 monkeypatch):
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "firefox")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "firefox")
     await server.tool_open_in_browser({"target": "http://localhost:5173/",
                                        "browser": "chrome"})
     assert fake.browsers == ["chrome"]
@@ -381,21 +381,21 @@ async def test_his_own_interface_opens_perfectly_well_in_chrome(ready,
 async def test_everything_else_opens_in_firefox_quite_happily(ready, monkeypatch,
                                                               url):
     """The dashboard has no microphone in it, and neither has the rest of the
-    web. Only JARVIS's own voice page is refused."""
+    web. Only EDITH's own voice page is refused."""
     server, fake, _project = ready
-    monkeypatch.setenv("JARVIS_DEFAULT_BROWSER", "firefox")
+    monkeypatch.setenv("EDITH_DEFAULT_BROWSER", "firefox")
     await server.tool_open_in_browser({"target": url})
     assert fake.browsers == ["firefox"], f"{url} was wrongly refused"
 
 
 def test_the_voice_ui_test_tracks_the_configured_port(ready, monkeypatch):
     server, _fake, _project = ready
-    monkeypatch.setenv("JARVIS_PORT", "9999")
-    assert server._is_jarvis_voice_ui("http://127.0.0.1:9999/") is True
-    assert server._is_jarvis_voice_ui("http://127.0.0.1:8340/") is False
+    monkeypatch.setenv("EDITH_PORT", "9999")
+    assert server._is_edith_voice_ui("http://127.0.0.1:9999/") is True
+    assert server._is_edith_voice_ui("http://127.0.0.1:8340/") is False
 
 
 @pytest.mark.parametrize("url", ["not a url", "http://", "https://[::1", ""])
 def test_a_malformed_url_is_not_mistaken_for_his_interface(ready, url):
     server, _fake, _project = ready
-    assert server._is_jarvis_voice_ui(url) is False
+    assert server._is_edith_voice_ui(url) is False

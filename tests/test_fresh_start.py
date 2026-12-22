@@ -4,7 +4,7 @@ A memory writer is gated on the whole generation's taint, not the turn's,
 because what it writes becomes trusted text in every later generation. The
 refusal told the user to say it again "in a fresh conversation" — and there
 was no way for him to start one. Live, on 2026-09-06, that cost him: he showed
-JARVIS a website on his second screen, then spent four turns trying to have a
+EDITH a website on his second screen, then spent four turns trying to have a
 fact saved and was refused every time.
 """
 
@@ -17,7 +17,7 @@ import server
 
 
 def test_the_phrases_a_person_would_actually_say():
-    for said in ("start fresh", "Jarvis start fresh",
+    for said in ("start fresh", "Edith start fresh",
                  "let's start a fresh conversation",
                  "clear your head", "clear your context",
                  "start over", "new conversation",

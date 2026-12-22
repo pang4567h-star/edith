@@ -334,7 +334,7 @@ async def test_a_digit_is_sent_as_that_one_character_and_nothing_else(
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     import importlib
     import server as server_module
     importlib.reload(server_module)
@@ -713,7 +713,7 @@ async def test_a_raised_exception_still_leaves_an_audit_row(wired, monkeypatch):
 @pytest.mark.parametrize("console, where", [(False, "terminal"), (True, "console")])
 async def test_an_unreachable_host_is_reported_honestly(wired, monkeypatch, console, where):
     """The Orcha.app case: no Terminal tab owns that tty (on Windows: the
-    session has no console of its own). JARVIS says so rather than claiming
+    session has no console of its own). EDITH says so rather than claiming
     success or silently doing nothing."""
     server = wired
     monkeypatch.setattr(server, "_KEYS_GO_TO_A_CONSOLE", console)
@@ -749,12 +749,12 @@ def test_answer_dialog_is_gated_as_an_acting_tool(wired):
 
 def test_the_three_registries_agree(wired):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server = wired
-    assert "mcp__jarvis__answer_dialog" in brain.ALLOWED_TOOLS
-    assert {t["name"] for t in jarvis_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
+    assert "mcp__edith__answer_dialog" in brain.ALLOWED_TOOLS
+    assert {t["name"] for t in edith_mcp.TOOL_SPECS} == set(server.TOOL_HANDLERS)
     assert {t for t in brain.ALLOWED_TOOLS if t.startswith("mcp__")} <= {
-        f"mcp__jarvis__{n}" for n in server.TOOL_HANDLERS}
+        f"mcp__edith__{n}" for n in server.TOOL_HANDLERS}
 
 
 def test_the_staged_dialogs_are_drained_after_the_turn(wired):
@@ -791,16 +791,16 @@ def test_on_windows_it_is_offered_and_described_as_windows_does_it(monkeypatch):
     is told the truth there: a console, not Terminal.app, and nothing comes
     to the front."""
     import brain
-    import jarvis_mcp
-    monkeypatch.setattr(jarvis_mcp.sys, "platform", "win32")
+    import edith_mcp
+    monkeypatch.setattr(edith_mcp.sys, "platform", "win32")
     monkeypatch.setattr(brain, "_WINDOWS", True)
-    spec = next(t for t in jarvis_mcp.offered_tool_specs() if t["name"] == "answer_dialog")
+    spec = next(t for t in edith_mcp.offered_tool_specs() if t["name"] == "answer_dialog")
     assert "console window" in spec["description"]
     assert "Terminal.app" not in spec["description"]
     assert "TO THE FRONT" not in spec["description"]
-    assert "mcp__jarvis__answer_dialog" in brain.granted_tools([])
+    assert "mcp__edith__answer_dialog" in brain.granted_tools([])
     # TOOL_SPECS itself, the macOS wording, is untouched.
-    mac = next(t for t in jarvis_mcp.TOOL_SPECS if t["name"] == "answer_dialog")
+    mac = next(t for t in edith_mcp.TOOL_SPECS if t["name"] == "answer_dialog")
     assert "Terminal.app" in mac["description"]
 
 

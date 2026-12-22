@@ -1,6 +1,6 @@
 """Reading a repository, cheaply.
 
-JARVIS could see what SESSIONS were doing and knew nothing about the CODE.
+EDITH could see what SESSIONS were doing and knew nothing about the CODE.
 Asking "what does chitauri actually do" or "where's the auth logic" meant
 spawning a run: minutes of wall clock and a slice of the subscription, for a
 question a grep answers in milliseconds.
@@ -126,10 +126,10 @@ SENSITIVE_EXACT = frozenset({
     "credentials", "credentials.json", ".claude.json", ".dockercfg",
     "known_hosts", "authorized_keys", ".bash_history", ".zsh_history",
     ".python_history", ".sqlite_history", ".viminfo",
-    # JARVIS's own loopback bearer token (`data_paths.tool_token_path()`),
+    # EDITH's own loopback bearer token (`data_paths.tool_token_path()`),
     # the single thing standing between a local process and every acting
-    # tool he has. It lives in `<data>/jarvis/`, and `data/` defaults to a
-    # directory INSIDE JARVIS's own repository — which he can now read. An
+    # tool he has. It lives in `<data>/edith/`, and `data/` defaults to a
+    # directory INSIDE EDITH's own repository — which he can now read. An
     # exact name, not a "token" fragment in SENSITIVE_NAME_PARTS, because
     # `tokenizer.py` is ordinary code and must stay readable.
     "tool-token",
@@ -180,7 +180,7 @@ README_NAMES = ("readme.md", "readme.rst", "readme.txt", "readme",
 
 
 class Refused(Exception):
-    """A path JARVIS will not touch. The message is what he says aloud."""
+    """A path EDITH will not touch. The message is what he says aloud."""
 
 
 # --- paths ----------------------------------------------------------------
@@ -210,16 +210,16 @@ def sensitive_reason(relative: Path) -> str | None:
         if part.startswith("."):
             if part in SAFE_DOT_NAMES or part.startswith(SAFE_DOT_PREFIXES):
                 continue
-            return f"{raw} is a dotfile JARVIS does not know"
+            return f"{raw} is a dotfile EDITH does not know"
     return None
 
 
-# --- JARVIS's own data is not part of anybody's project -------------------
+# --- EDITH's own data is not part of anybody's project -------------------
 #
 # `data_dir()` defaults to `<repo>/data`, and `_repo_project` resolves
-# "yourself" to that repository — so `read_file` on JARVIS's own source
+# "yourself" to that repository — so `read_file` on EDITH's own source
 # reached his whole data directory. Confirmed live:
-# `{"project": "jarvis", "path": "data/jarvis/mcp.json"}` returned the
+# `{"project": "edith", "path": "data/edith/mcp.json"}` returned the
 # tool-token file's path and every `env` block the user had written into
 # `connections.json`, which is the file they are told to paste credentials
 # into. `read_file` is not an acting tool, so no origin gate stood in the
@@ -228,7 +228,7 @@ def sensitive_reason(relative: Path) -> str | None:
 #
 # `SENSITIVE_EXACT` held "tool-token" and nothing else in there. `mcp.json`,
 # `connections.json`, `MEMORY.md`, `memory/`, `projects/`, `journal/` and
-# `jarvis.db` were all readable, and the last four are what `CLAUDE.md`
+# `edith.db` were all readable, and the last four are what `CLAUDE.md`
 # `@`-imports into every turn as trusted system text.
 #
 # By ABSOLUTE PATH and not by name, deliberately: a project may legitimately
@@ -259,10 +259,10 @@ def _identity(path) -> tuple | None:
     return (st.st_dev, st.st_ino)
 
 
-def jarvis_private_roots() -> tuple[Path, ...]:
-    """Absolute directories JARVIS will not read out of ANY project.
+def edith_private_roots() -> tuple[Path, ...]:
+    """Absolute directories EDITH will not read out of ANY project.
 
-    Cached against `JARVIS_DATA_DIR` rather than computed per file: this is
+    Cached against `EDITH_DATA_DIR` rather than computed per file: this is
     consulted inside a walk over as many as 20,000 entries, and `data_dir()`
     creates the directory as a side effect.
     """
@@ -276,7 +276,7 @@ def _private_roots() -> tuple[tuple[Path, ...], tuple]:
     comparisons below still stand in that case.
     """
     global _PRIVATE_ROOTS_CACHE
-    key = os.getenv("JARVIS_DATA_DIR")
+    key = os.getenv("EDITH_DATA_DIR")
     cached_key, cached, ids = _PRIVATE_ROOTS_CACHE
     if cached and cached_key == key:
         return cached, ids
@@ -316,7 +316,7 @@ def _under(absolute: Path, root: Path, root_id: tuple | None) -> bool:
 
     1. The strings match. The ordinary case, and free.
     2. They match case-insensitively. `realpath` does not case-normalise on
-       macOS, so `DATA/jarvis/mcp.json` and `data/jarvis/mcp.json` are the
+       macOS, so `DATA/edith/mcp.json` and `data/edith/mcp.json` are the
        same file with different spellings. Fail CLOSED: on a case-sensitive
        volume this refuses a genuinely different `DATA/`, which costs the
        user a directory nobody has and buys the same rule on both.
@@ -352,7 +352,7 @@ def _under(absolute: Path, root: Path, root_id: tuple | None) -> bool:
 
 
 def private_reason(absolute) -> str | None:
-    """Why this absolute path is JARVIS's own private data, or None.
+    """Why this absolute path is EDITH's own private data, or None.
 
     The caller is responsible for having resolved symlinks first where that
     matters — `resolve_within` does, so a link out of a project and into the
@@ -364,7 +364,7 @@ def private_reason(absolute) -> str | None:
     roots, ids = _private_roots()
     for root, root_id in zip(roots, ids):
         if _under(absolute, root, root_id):
-            return f"{absolute.name} is JARVIS's own data"
+            return f"{absolute.name} is EDITH's own data"
     return None
 
 
@@ -533,7 +533,7 @@ _HTML = re.compile(r"<!--.*?-->|<[^>]+>", re.DOTALL)
 def readme_opening(root: Path, limit: int = README_CHARS) -> str:
     """The first real prose in the README, trimmed hard.
 
-    Titles, badges and HTML are stripped: "# JARVIS" followed by four shields
+    Titles, badges and HTML are stripped: "# EDITH" followed by four shields
     is not an answer to "what is this". Cut at a sentence boundary where one
     is near the limit, so what is spoken ends like a sentence.
     """
@@ -594,7 +594,7 @@ def _join(items: list[str]) -> str:
 def overview(root: Path, name: str) -> tuple[str, str]:
     """(headline, untrusted body) — the "what is this?" answer.
 
-    The headline is derived facts JARVIS computed: counts, languages, the
+    The headline is derived facts EDITH computed: counts, languages, the
     branch. The body is repository CONTENT — the README's own words and its
     own file names — and is what the caller wraps as untrusted.
     """
@@ -629,7 +629,7 @@ def overview(root: Path, name: str) -> tuple[str, str]:
         first += f" A git repository on {branch}."
 
     body_parts = []
-    # The README of the brain home is JARVIS's own, not a project's.
+    # The README of the brain home is EDITH's own, not a project's.
     opening = None if private_reason(root) else readme_opening(root)
     if opening:
         body_parts.append(f"README: {opening}")
@@ -637,7 +637,7 @@ def overview(root: Path, name: str) -> tuple[str, str]:
     # `_skip_dir`/`_skip_file` are the NAME rules — lockfiles, dotfiles,
     # credential-shaped names. They are not the private-data wall, and this
     # listing used to consult only them. `_resolve_project_or_explain`
-    # matches by substring, so `project="jarv"` resolves to `<data>/jarvis`,
+    # matches by substring, so `project="jarv"` resolves to `<data>/edith`,
     # and the listing then printed `files CLAUDE.md, connections.json,
     # mcp.json` — the walk above had already refused every one of those.
     # The old test pointed at the PARENT project, where the listing never

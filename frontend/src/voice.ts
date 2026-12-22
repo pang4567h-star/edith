@@ -1,7 +1,7 @@
 /**
- * Voice input (Web Speech API) and audio output (AudioContext) for JARVIS.
+ * Voice input (Web Speech API) and audio output (AudioContext) for EDITH.
  *
- * The microphone keeps listening while JARVIS speaks — the server decides what
+ * The microphone keeps listening while EDITH speaks — the server decides what
  * is echo and what is a barge-in. Playback is a strictly ordered queue of
  * chunks; each one is acknowledged to the server when it finishes.
  */
@@ -61,7 +61,7 @@ const DEDUPE_WINDOW_MS = 2500;
 // Chrome allows exactly ONE live SpeechRecognition. Starting a second does
 // not overlap with the first — it ABORTS it, and an aborted session never
 // emits the final result for whatever was being said. Measured: interims for
-// "Jarvis why can't you fucking hear me" arrived in full, rotation fired 17ms
+// "Edith why can't you fucking hear me" arrived in full, rotation fired 17ms
 // after the last one, and the sentence was destroyed before it could be
 // finalised. So a rotation is only ever safe in silence, and this is how much
 // silence it needs.

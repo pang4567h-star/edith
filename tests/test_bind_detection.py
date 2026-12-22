@@ -1,6 +1,6 @@
 """The server has to know where it is actually listening — however it started.
 
-`main()` recorded `JARVIS_PORT` / `JARVIS_BIND_HOST` / `JARVIS_SCHEME` into
+`main()` recorded `EDITH_PORT` / `EDITH_BIND_HOST` / `EDITH_SCHEME` into
 the environment right before `uvicorn.run`, and three things read them: the
 origin allowlist, the `Host` allowlist, and the URL the brain's MCP child
 dials. So `python server.py --port 9000` worked and
@@ -9,7 +9,7 @@ dials. So `python server.py --port 9000` worked and
 
 did not — nothing set those variables, so the allowlist was still built for
 8340, and the operator's own browser at `http://localhost:9000` was refused
-by JARVIS's own guard. Same for `uvicorn server:app` on uvicorn's default
+by EDITH's own guard. Same for `uvicorn server:app` on uvicorn's default
 port 8000, and same for the `Host` header when the operator named a host to
 bind to. The `--host 0.0.0.0` warning had the same shape: it was printed
 from `__main__`, so the one launch path that most needed it never saw it.
@@ -35,8 +35,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import web_auth
 
-_BIND_VARS = ("JARVIS_BIND_HOST", "JARVIS_PORT", "JARVIS_SCHEME",
-              "JARVIS_ALLOWED_ORIGINS")
+_BIND_VARS = ("EDITH_BIND_HOST", "EDITH_PORT", "EDITH_SCHEME",
+              "EDITH_ALLOWED_ORIGINS")
 
 
 @pytest.fixture(autouse=True)
@@ -70,8 +70,8 @@ def test_main_still_wins_because_it_sets_the_environment():
     that: it is the one launcher that knows for certain."""
     bind = web_auth.detect_bind(
         argv=["server.py", "--host", "127.0.0.1", "--port", "8340"],
-        environ={"JARVIS_BIND_HOST": "::1", "JARVIS_PORT": "9999",
-                 "JARVIS_SCHEME": "https"})
+        environ={"EDITH_BIND_HOST": "::1", "EDITH_PORT": "9999",
+                 "EDITH_SCHEME": "https"})
     assert bind.host == "::1"
     assert bind.port == 9999
     assert bind.scheme == "https"
@@ -94,14 +94,14 @@ def test_the_equals_form_is_read_too():
 
 
 def test_uvicorn_with_no_flags_gets_uvicorns_own_defaults():
-    """`uvicorn server:app` listens on 127.0.0.1:8000, not JARVIS's 8340 —
+    """`uvicorn server:app` listens on 127.0.0.1:8000, not EDITH's 8340 —
     which is exactly why the browser was refused."""
     bind = web_auth.detect_bind(argv=["uvicorn", "server:app"], environ={})
     assert (bind.host, bind.port) == ("127.0.0.1", 8000)
     assert bind.source == "uvicorn default"
 
 
-def test_running_the_script_with_no_flags_gets_jarvis_defaults():
+def test_running_the_script_with_no_flags_gets_edith_defaults():
     bind = web_auth.detect_bind(argv=["server.py"], environ={})
     assert (bind.host, bind.port) == ("127.0.0.1", 8340)
     assert bind.source == "default"
@@ -145,7 +145,7 @@ def test_these_are_loopback(host):
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.10",
-                                  "jarvis.example.com", ""])
+                                  "edith.example.com", ""])
 def test_these_are_not(host):
     assert not web_auth.is_loopback(host)
 
@@ -159,7 +159,7 @@ def test_a_wide_bind_produces_a_warning():
     assert lines
     text = " ".join(lines)
     assert "0.0.0.0" in text
-    assert "JARVIS_ALLOWED_ORIGINS" in text, (
+    assert "EDITH_ALLOWED_ORIGINS" in text, (
         "an operator who means it must be told the one thing they have to "
         "set, or their own browser is refused")
 
@@ -187,25 +187,25 @@ def test_adopting_a_bind_teaches_the_origin_allowlist_the_real_port():
 
 
 def test_adopting_a_bind_teaches_the_host_allowlist_the_real_name():
-    web_auth.adopt_bind(web_auth.Bind("jarvis.example.com", 8340, "http",
+    web_auth.adopt_bind(web_auth.Bind("edith.example.com", 8340, "http",
                                       "command line"))
-    assert web_auth.host_allowed("jarvis.example.com")
+    assert web_auth.host_allowed("edith.example.com")
 
 
 def test_adopting_never_overwrites_what_main_already_recorded(monkeypatch):
-    monkeypatch.setenv("JARVIS_PORT", "8340")
-    monkeypatch.setenv("JARVIS_BIND_HOST", "127.0.0.1")
+    monkeypatch.setenv("EDITH_PORT", "8340")
+    monkeypatch.setenv("EDITH_BIND_HOST", "127.0.0.1")
     web_auth.adopt_bind(web_auth.Bind("0.0.0.0", 9999, "http", "command line"))
-    assert os.environ["JARVIS_PORT"] == "8340"
-    assert os.environ["JARVIS_BIND_HOST"] == "127.0.0.1"
+    assert os.environ["EDITH_PORT"] == "8340"
+    assert os.environ["EDITH_BIND_HOST"] == "127.0.0.1"
 
 
 def test_an_unknown_bind_is_not_adopted():
     """Guessing would build an allowlist for a port nothing is listening on
     and quietly lock the operator out of their own dashboard."""
     web_auth.adopt_bind(web_auth.Bind("127.0.0.1", 8000, "http", "unknown"))
-    assert "JARVIS_PORT" not in os.environ
-    assert "JARVIS_BIND_HOST" not in os.environ
+    assert "EDITH_PORT" not in os.environ
+    assert "EDITH_BIND_HOST" not in os.environ
 
 
 # -- and the whole thing, through the app's own startup -------------------
@@ -213,7 +213,7 @@ def test_an_unknown_bind_is_not_adopted():
 
 @pytest.fixture
 def reloaded(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -249,7 +249,7 @@ def _start(server, monkeypatch, argv):
 def test_a_uvicorn_launch_teaches_the_guard_its_real_port(reloaded,
                                                           monkeypatch):
     """The whole point: `uvicorn server:app --port 9000` and the browser at
-    `http://localhost:9000` is JARVIS's own page, not a stranger."""
+    `http://localhost:9000` is EDITH's own page, not a stranger."""
     server = reloaded
     assert not web_auth.origin_allowed("http://localhost:9000")
     _start(server, monkeypatch, ["uvicorn", "server:app", "--port", "9000"])
@@ -259,10 +259,10 @@ def test_a_uvicorn_launch_teaches_the_guard_its_real_port(reloaded,
 def test_a_uvicorn_launch_teaches_the_guard_its_real_host(reloaded,
                                                           monkeypatch):
     server = reloaded
-    assert not web_auth.host_allowed("jarvis.example.com")
+    assert not web_auth.host_allowed("edith.example.com")
     _start(server, monkeypatch,
-           ["uvicorn", "server:app", "--host", "jarvis.example.com"])
-    assert web_auth.host_allowed("jarvis.example.com")
+           ["uvicorn", "server:app", "--host", "edith.example.com"])
+    assert web_auth.host_allowed("edith.example.com")
 
 
 def test_the_wide_bind_warning_is_reached_from_a_uvicorn_launch(reloaded,
@@ -277,7 +277,7 @@ def test_the_wide_bind_warning_is_reached_from_a_uvicorn_launch(reloaded,
     warned = " ".join(r.getMessage() for r in caplog.records
                       if r.levelno >= logging.WARNING)
     assert "0.0.0.0" in warned, caplog.text
-    assert "JARVIS_ALLOWED_ORIGINS" in warned, caplog.text
+    assert "EDITH_ALLOWED_ORIGINS" in warned, caplog.text
 
 
 def test_a_loopback_launch_says_nothing_alarming(reloaded, monkeypatch,
@@ -295,8 +295,8 @@ def test_the_script_launch_still_warns_too(reloaded, monkeypatch, caplog):
     environment before uvicorn starts, so lifespan sees them there. Moving
     the warning must not have lost the launch path that already had it."""
     server = reloaded
-    monkeypatch.setenv("JARVIS_BIND_HOST", "0.0.0.0")
-    monkeypatch.setenv("JARVIS_PORT", "8340")
+    monkeypatch.setenv("EDITH_BIND_HOST", "0.0.0.0")
+    monkeypatch.setenv("EDITH_PORT", "8340")
     with caplog.at_level(logging.WARNING):
         _start(server, monkeypatch, ["server.py", "--host", "0.0.0.0"])
     warned = " ".join(r.getMessage() for r in caplog.records
@@ -312,9 +312,9 @@ def test_a_socket_launch_is_told_it_is_on_its_own(reloaded, monkeypatch,
     server = reloaded
     with caplog.at_level(logging.WARNING):
         _start(server, monkeypatch,
-               ["uvicorn", "server:app", "--uds", "/tmp/jarvis.sock"])
+               ["uvicorn", "server:app", "--uds", "/tmp/edith.sock"])
     warned = " ".join(r.getMessage() for r in caplog.records
                       if r.levelno >= logging.WARNING)
     assert "could not" in warned.lower(), caplog.text
     # And it published nothing, so the existing defaults still stand.
-    assert "JARVIS_PORT" not in os.environ
+    assert "EDITH_PORT" not in os.environ

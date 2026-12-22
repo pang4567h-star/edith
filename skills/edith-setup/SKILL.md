@@ -1,9 +1,9 @@
 ---
-name: jarvis-setup
-description: Use when helping someone install, configure, or debug a fresh clone of JARVIS (this repo) — especially "the mic doesn't work", "JARVIS says his language systems are down", any Firefox/browser question, login/auth failures, or Accessibility permission prompts. Carries facts about this project that were only learned by hitting them live; check it before guessing.
+name: edith-setup
+description: Use when helping someone install, configure, or debug a fresh clone of EDITH (this repo) — especially "the mic doesn't work", "EDITH says his language systems are down", any Firefox/browser question, login/auth failures, or Accessibility permission prompts. Carries facts about this project that were only learned by hitting them live; check it before guessing.
 ---
 
-# Setting up JARVIS
+# Setting up EDITH
 
 Everything below was learned the hard way, in a real setup or a real live
 session, not guessed. Check a claim against the code cited before repeating
@@ -35,7 +35,7 @@ else looks fine, the first question is "did the URL's port change" — check
 `chrome://settings/content/microphone` for the exact origin in use, not just
 "is the mic allowed somewhere."
 
-## JARVIS runs on the Claude Code subscription — never an API key
+## EDITH runs on the Claude Code subscription — never an API key
 
 The voice brain (`brain.py`) is one long-lived `claude -p` process
 authenticated by the user's `claude` login, not the Anthropic API.
@@ -53,9 +53,9 @@ session, without saying so (`claude auth status` still reports
   @anthropic-ai/claude-code`, 2.1.224 or newer) and run `claude` once to log
   in with a Claude subscription. No key, anywhere.
 
-## An expired login sounds like a JARVIS problem, not an auth problem
+## An expired login sounds like a EDITH problem, not an auth problem
 
-When the CLI's OAuth session can't refresh, JARVIS's voice brain fails and
+When the CLI's OAuth session can't refresh, EDITH's voice brain fails and
 says only **"my language systems are down"** — nothing more diagnostic than
 that reaches the user by voice. The actual error
 (`OAuth session expired and could not be refreshed`) is in the server log,
@@ -63,7 +63,7 @@ not in anything spoken. If a fresh install "won't talk," check the log
 before anything else.
 
 The check itself is: is `claude` actually logged in, **in the config
-directory JARVIS's process will actually use**. `CLAUDE_CONFIG_DIR` can
+directory EDITH's process will actually use**. `CLAUDE_CONFIG_DIR` can
 point somewhere other than the default `~/.claude`, and this has produced a
 real false negative before: a debugging session inherited
 `CLAUDE_CONFIG_DIR=~/.claude-orcha` (which had a valid login), while the
@@ -75,7 +75,7 @@ happen to be debugging from. `preflight.py`'s `claude_login` check does this
 correctly and names the config directory it checked in its message — read
 that output rather than re-deriving it by hand.
 
-## Accessibility permission is granted to the app that LAUNCHES JARVIS
+## Accessibility permission is granted to the app that LAUNCHES EDITH
 
 `dialog.py` sends a keystroke to a Claude Code session's Terminal window via
 System Events, which requires macOS Accessibility (assistive access). macOS
@@ -97,18 +97,18 @@ permission prompt itself, and its remedy text carries this same guidance.
 `tts.py` calls the Fish Audio API directly; if the key is missing or empty,
 `synthesize_chunk` simply returns `None` — no error, no local TTS, no
 built-in voice of any kind. Without a real key from
-[fish.audio](https://fish.audio/), JARVIS has no voice at all, which reads
+[fish.audio](https://fish.audio/), EDITH has no voice at all, which reads
 to a new user as "it's just broken." This is the one piece of setup that
 cannot be skipped or worked around.
 
 ## Connecting a service: one file, and it is not the one you'd guess
 
-JARVIS ships connected to nothing — no calendar, no mail, no notes. He
+EDITH ships connected to nothing — no calendar, no mail, no notes. He
 connects to whatever the user brings, through MCP, and the whole of that is
 one file:
 
 ```
-<JARVIS_DATA_DIR>/jarvis/connections.json     # default: ./data/jarvis/connections.json
+<EDITH_DATA_DIR>/edith/connections.json     # default: ./data/edith/connections.json
 ```
 
 Not the repo, not `~/.claude.json`, not `.mcp.json`. It is seeded on first
@@ -130,7 +130,7 @@ server's README:
 
 A URL server is the same shape: `{"type": "http", "url": "https://..."}`.
 Then **restart `server.py`** — the config is generated at boot
-(`server._write_mcp_config`) and nothing re-reads it while JARVIS is running.
+(`server._write_mcp_config`) and nothing re-reads it while EDITH is running.
 
 **Confirm it by asking him: "what are you connected to?"** That runs the
 `connections` tool, which answers from what the CLI actually started — the
@@ -142,7 +142,7 @@ find out that it did *not* work.
 
 `brain.py` passes `--strict-mcp-config`, so the servers in `~/.claude.json`,
 in a project's `.mcp.json`, and every Claude Desktop connector are ignored —
-on purpose. Adopting one into JARVIS is meant to be a deliberate act, not
+on purpose. Adopting one into EDITH is meant to be a deliberate act, not
 something he inherits because it was sitting in a config file. If someone
 says "but it works in Claude Code", that is why: it has to be in
 `connections.json` as well.
@@ -160,14 +160,14 @@ before guessing:
   server rejects. The CLI reports this as `"status": "failed"` in its init
   event and `connections` names it.
 - **The name.** Tools arrive as `mcp__<server>__<tool>`, so a name with a
-  space, a slash or a `__` in it is refused. So is `jarvis`, which is his own.
+  space, a slash or a `__` in it is refused. So is `edith`, which is his own.
 - **He was not restarted.**
 
 ### Every tool costs context on every turn
 
-Measured against `claude` 2.1.259 with JARVIS's exact flag set: about **250
+Measured against `claude` 2.1.259 with EDITH's exact flag set: about **250
 tokens per tool**, resident in every single turn — a twelve-tool server is
-~3,300, and JARVIS's own thirty-one are ~7,600. Five servers is real money on
+~3,300, and EDITH's own thirty-one are ~7,600. Five servers is real money on
 a subscription and real latency on every reply. `connections` says the figure
 out loud. It no longer costs the user any *memory* — `brain.py` measures the
 resident floor on the warm-up turn and the rotation budget is spent on the
@@ -184,7 +184,7 @@ it. It is not only the web: `server.TAINTING_TOOLS` names every reader that
 marks a turn — repository files, other sessions' transcripts, run output,
 documents, the user's own screen — and everything that acts is shut, bar
 `answer_dialog` (one keystroke) and the tools that only fetch more to read.
-If someone reports "JARVIS refused to start a run right after reading my
+If someone reports "EDITH refused to start a run right after reading my
 Jira ticket", or right after reading a README — that is this, working.
 Asking again re-opens it.
 

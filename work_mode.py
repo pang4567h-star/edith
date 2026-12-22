@@ -1,5 +1,5 @@
 """
-JARVIS Work Mode — routing of spoken input while a project is attached.
+EDITH Work Mode — routing of spoken input while a project is attached.
 
 The session machinery moved to RunExecutor (every message is now a recorded
 run). What is left here is the cheap classifier that decides whether a
@@ -8,7 +8,7 @@ sentence is small talk (answer with Haiku) or work (spawn a run).
 
 import logging
 
-log = logging.getLogger("jarvis.work_mode")
+log = logging.getLogger("edith.work_mode")
 
 
 def is_casual_question(text: str) -> bool:
@@ -21,13 +21,13 @@ def is_casual_question(text: str) -> bool:
     casual_patterns = [
         "what time", "what's the time", "what day",
         "what's the weather", "weather",
-        "how are you", "are you there", "hey jarvis",
+        "how are you", "are you there", "hey edith",
         "good morning", "good evening", "good night",
         "thank you", "thanks", "never mind", "nevermind",
         "stop", "cancel", "quit work mode", "exit work mode",
         "go back to chat", "regular mode",
         "how's it going", "what's up",
-        "are you still there", "you there", "jarvis",
+        "are you still there", "you there", "edith",
         "are you doing it", "is it working", "what happened",
         "did you hear me", "hello", "hey",
         "how's that coming", "hows that coming",

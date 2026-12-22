@@ -330,7 +330,7 @@ async def test_accessibility_skipped_off_darwin(monkeypatch):
 # --- Screen Recording ----------------------------------------------------------
 #
 # The same lesson as Accessibility, one permission along: macOS attributes it
-# to the app that LAUNCHED JARVIS, not to python. And unlike Accessibility it
+# to the app that LAUNCHED EDITH, not to python. And unlike Accessibility it
 # fails silently -- `screencapture` exits 0 and hands back a black frame -- so
 # it is worth saying at startup rather than at the moment he asks.
 
@@ -409,7 +409,7 @@ def test_fish_api_key_placeholder_counts_as_absent(monkeypatch):
 
 def test_fish_api_key_absent_on_windows_warns_of_the_system_voice(monkeypatch):
     monkeypatch.delenv("FISH_API_KEY", raising=False)
-    monkeypatch.delenv("JARVIS_WINDOWS_TTS", raising=False)
+    monkeypatch.delenv("EDITH_WINDOWS_TTS", raising=False)
     monkeypatch.setattr(preflight.sys, "platform", "win32")
     check = preflight._check_fish_api_key_sync()
     assert check.status == STATUS_WARN
@@ -418,7 +418,7 @@ def test_fish_api_key_absent_on_windows_warns_of_the_system_voice(monkeypatch):
 
 def test_fish_api_key_absent_on_windows_with_the_fallback_off_fails(monkeypatch):
     monkeypatch.delenv("FISH_API_KEY", raising=False)
-    monkeypatch.setenv("JARVIS_WINDOWS_TTS", "false")
+    monkeypatch.setenv("EDITH_WINDOWS_TTS", "false")
     monkeypatch.setattr(preflight.sys, "platform", "win32")
     assert preflight._check_fish_api_key_sync().status == STATUS_FAIL
 
@@ -585,7 +585,7 @@ def test_spoken_summary_names_a_single_failure():
 
 def test_spoken_summary_says_screen_recording_in_words_a_person_would_use():
     checks = [Check(name="screen_recording", status=STATUS_FAIL,
-                    message="JARVIS has not been granted Screen Recording.")]
+                    message="EDITH has not been granted Screen Recording.")]
     summary = preflight.spoken_summary(checks)
     assert "Screen Recording permission" in summary
     assert "screen_recording" not in summary

@@ -7,7 +7,7 @@ free-to-call thinking that turns a failed run into a lesson, merges lessons
 into strategies, and writes and repairs skills. None of it is on the
 microphone's critical path, so a slow model costs nothing but patience.
 
-Off unless `JARVIS_LOCAL_LLM_MODEL` names a model: a local server needs one
+Off unless `EDITH_LOCAL_LLM_MODEL` names a model: a local server needs one
 anyway, and an unset name is the clearest possible "I have not set this up".
 Every failure comes back as `LocalLLMError` with a sentence a person can act
 on — the engine records it and carries on, it never takes the server down.
@@ -51,13 +51,13 @@ class LocalLLM:
     @classmethod
     def from_env(cls) -> "LocalLLM":
         try:
-            timeout = float(os.getenv("JARVIS_LOCAL_LLM_TIMEOUT", "") or DEFAULT_TIMEOUT_SEC)
+            timeout = float(os.getenv("EDITH_LOCAL_LLM_TIMEOUT", "") or DEFAULT_TIMEOUT_SEC)
         except ValueError:
             timeout = DEFAULT_TIMEOUT_SEC
         return cls(
-            base_url=(os.getenv("JARVIS_LOCAL_LLM_URL") or DEFAULT_BASE_URL).rstrip("/"),
-            model=(os.getenv("JARVIS_LOCAL_LLM_MODEL") or "").strip(),
-            api_key=(os.getenv("JARVIS_LOCAL_LLM_API_KEY") or "").strip(),
+            base_url=(os.getenv("EDITH_LOCAL_LLM_URL") or DEFAULT_BASE_URL).rstrip("/"),
+            model=(os.getenv("EDITH_LOCAL_LLM_MODEL") or "").strip(),
+            api_key=(os.getenv("EDITH_LOCAL_LLM_API_KEY") or "").strip(),
             timeout=timeout,
         )
 
@@ -82,7 +82,7 @@ class LocalLLM:
         """One completion. Returns the assistant's text."""
         if not self.enabled:
             raise LocalLLMError("no local model is configured — set "
-                                "JARVIS_LOCAL_LLM_MODEL")
+                                "EDITH_LOCAL_LLM_MODEL")
         body = {"model": self.model, "messages": messages,
                 "temperature": temperature, "max_tokens": max_tokens,
                 "stream": False}

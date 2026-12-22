@@ -1,4 +1,4 @@
-""""Sent, sir" was not true, and JARVIS never mentioned why.
+""""Sent, sir" was not true, and EDITH never mentioned why.
 
 Live: he staged a steer, said "Sent, sir", and confirmed it again when asked.
 The message was in fact sitting in the other window waiting to be approved,
@@ -34,8 +34,8 @@ def settings(monkeypatch, tmp_path):
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path, settings):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -119,7 +119,7 @@ def test_it_is_idempotent(settings):
     assert json.loads(settings.read_text())["model"] == "sonnet"
 
 
-# --- what JARVIS says -----------------------------------------------------
+# --- what EDITH says -----------------------------------------------------
 
 def test_the_caveat_is_added_when_approval_will_be_needed(wired):
     server, _settings = wired
@@ -136,7 +136,7 @@ def test_there_is_no_caveat_when_messages_land_straight_in(wired):
 
 def test_the_brain_is_told_before_it_says_sent(wired, monkeypatch):
     """The staged result is what the brain speaks from. It must carry the
-    caveat, or JARVIS says "sent, sir" and is wrong again."""
+    caveat, or EDITH says "sent, sir" and is wrong again."""
     server, _settings = wired
 
     class _Session:
@@ -223,12 +223,12 @@ async def test_with_the_setting_on_there_is_no_warning(wired, monkeypatch):
 
 def test_it_is_an_acting_tool(wired):
     import brain
-    import jarvis_mcp
+    import edith_mcp
     server, _settings = wired
     assert "enable_session_inbox" in server.TOOL_HANDLERS
     assert "enable_session_inbox" in server.ACTING_TOOLS
-    assert "mcp__jarvis__enable_session_inbox" in brain.ALLOWED_TOOLS
-    assert "enable_session_inbox" in {t["name"] for t in jarvis_mcp.TOOL_SPECS}
+    assert "mcp__edith__enable_session_inbox" in brain.ALLOWED_TOOLS
+    assert "enable_session_inbox" in {t["name"] for t in edith_mcp.TOOL_SPECS}
 
 
 @pytest.mark.asyncio

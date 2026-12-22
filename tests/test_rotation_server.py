@@ -17,7 +17,7 @@ import pytest
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
     import importlib
     import server as server_module
     importlib.reload(server_module)
@@ -68,7 +68,7 @@ async def test_a_pending_rotation_asks_for_a_journal_then_rotates(wired, monkeyp
     assert b.asked[0][1] == "system", "the journal request is not a user turn"
     assert "chitauri" in (b.rotated_with or "")
 
-    import jarvis_memory as jm
+    import edith_memory as jm
     assert "chitauri" in (jm.latest_journal() or ""), "the journal is on disk"
 
 
@@ -167,7 +167,7 @@ async def test_a_brain_that_will_not_write_a_journal_still_rotates(wired, monkey
 
     await server._maybe_rotate()
 
-    import jarvis_memory as jm
+    import edith_memory as jm
     assert jm.latest_journal(include_placeholders=True) is not None, \
         "the server wrote a minimal entry"
     assert jm.latest_journal() is None, \
@@ -193,7 +193,7 @@ async def test_an_error_turn_is_not_persisted_as_a_handover(wired, monkeypatch):
 
     assert b.rotated_with is None, "no handover carried forward"
     assert b.rotation_pending is False, "but it still rotated"
-    import jarvis_memory as jm
+    import edith_memory as jm
     assert "API Error" not in (jm.latest_journal() or "")
 
 
@@ -287,7 +287,7 @@ async def test_a_journal_write_failure_does_not_stop_the_rotation(wired, monkeyp
     def boom(text, reason="shutdown"):
         raise OSError("read-only file system")
 
-    monkeypatch.setattr(server.jarvis_memory, "write_journal", boom)
+    monkeypatch.setattr(server.edith_memory, "write_journal", boom)
 
     await server._maybe_rotate()
 
@@ -302,7 +302,7 @@ async def test_shutdown_writes_a_journal(wired, monkeypatch):
 
     await server.stop_brain_and_speech()
 
-    import jarvis_memory as jm
+    import edith_memory as jm
     assert jm.latest_journal() is not None
 
 
@@ -316,7 +316,7 @@ async def test_shutdown_journals_even_when_the_brain_never_started(wired, monkey
 
     await server.stop_brain_and_speech()
 
-    import jarvis_memory as jm
+    import edith_memory as jm
     assert jm.latest_journal(include_placeholders=True) is not None
     assert jm.latest_journal() is None, "a tombstone is not a handover"
 
@@ -331,7 +331,7 @@ async def test_a_journal_failure_cannot_prevent_shutdown(wired, monkeypatch):
     def boom(*a, **k):
         raise OSError("read-only file system")
 
-    monkeypatch.setattr(server.jarvis_memory, "write_journal", boom)
+    monkeypatch.setattr(server.edith_memory, "write_journal", boom)
 
     await server.stop_brain_and_speech()
 
@@ -355,7 +355,7 @@ async def test_a_wedged_brain_cannot_hold_shutdown_open(wired, monkeypatch):
 
     await asyncio.wait_for(server.stop_brain_and_speech(), timeout=5.0)
 
-    import jarvis_memory as jm
+    import edith_memory as jm
     assert jm.latest_journal(include_placeholders=True) is not None
     assert jm.latest_journal() is None, "a tombstone is not a handover"
     assert b.stopped
@@ -369,7 +369,7 @@ async def test_a_wedged_brain_cannot_hold_shutdown_open(wired, monkeypatch):
 @pytest.mark.asyncio
 async def test_boot_wires_the_brain_to_the_active_projects(wired, monkeypatch):
     server = wired
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")     # never spawn a real claude
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")     # never spawn a real claude
 
     await server.start_brain_and_speech()
     try:
@@ -402,14 +402,14 @@ def test_active_project_names_skips_finished_and_never_started_sessions(wired,
     class _Watcher:
         snapshot = session_watch.Snapshot(sessions=[
             state("chitauri", session_watch.WORKING),
-            state("jarvis", session_watch.NEEDS_YOU),
+            state("edith", session_watch.NEEDS_YOU),
             state("old-thing", session_watch.GONE),
             state("never-used", session_watch.FRESH),
         ])
 
     monkeypatch.setattr(server, "session_watcher", _Watcher())
 
-    assert server._active_project_names() == ["chitauri", "jarvis"]
+    assert server._active_project_names() == ["chitauri", "edith"]
 
 
 # ── the pause the user sits through ─────────────────────────────────────────

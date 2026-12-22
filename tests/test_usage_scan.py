@@ -8,7 +8,7 @@ The rules these tests defend:
   * The two config roots are HARDLINKED on the live machine — the same inode
     appears under `~/.claude` and `~/.claude-orcha`. Counting the union of
     the two roots naively doubles every token on the page.
-  * JARVIS's own machinery (his brain, and the one-shot runs he spawns) is
+  * EDITH's own machinery (his brain, and the one-shot runs he spawns) is
     not the user's work and is never added into the user's totals.
   * A subagent's tokens belong to the conversation that dispatched it, but
     they are kept apart from what the conversation itself spent.
@@ -446,18 +446,18 @@ def test_a_worktree_cwd_is_named_for_its_repo_not_its_branch(tmp_path):
     """Same rule as session_watch.project_name — the two views must agree on
     what a project is called or a user cannot line them up."""
     a, _ = roots(tmp_path)
-    cwd = "/Users/e/Projects/jarvis/.claude/worktrees/runs-dashboard"
+    cwd = "/Users/e/Projects/edith/.claude/worktrees/runs-dashboard"
     write_transcript(a, cwd=cwd, session_id="s1",
                      turns=[dict(when=NOW - HOUR, out=1)])
 
-    assert one(us.report(roots=[a], now=NOW), "s1").project == "jarvis"
+    assert one(us.report(roots=[a], now=NOW), "s1").project == "edith"
 
 
-# ── JARVIS's own machinery is not the user's work ───────────────────────────
+# ── EDITH's own machinery is not the user's work ───────────────────────────
 
 def test_a_spawned_runs_transcript_is_reported_apart_from_the_users_work(tmp_path):
     """A run's id IS its Claude Code session id (`--session-id`), so a run's
-    transcript looks exactly like a conversation. It is JARVIS's own
+    transcript looks exactly like a conversation. It is EDITH's own
     machinery and must never swell the user's totals."""
     a, _ = roots(tmp_path)
     write_transcript(a, cwd="/p/one", session_id="user-session",
@@ -476,9 +476,9 @@ def test_a_spawned_runs_transcript_is_reported_apart_from_the_users_work(tmp_pat
 def test_the_brains_own_transcript_is_never_the_users_work(tmp_path, monkeypatch):
     """The brain is a Claude Code session with a transcript like any other.
     It is identified the same way session_watch identifies it: by its cwd."""
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
     a, _ = roots(tmp_path)
-    brain_cwd = str(tmp_path / "data" / "jarvis")
+    brain_cwd = str(tmp_path / "data" / "edith")
     write_transcript(a, cwd=brain_cwd, session_id="brain",
                      turns=[dict(when=NOW - HOUR, out=500)])
     write_transcript(a, cwd="/p/one", session_id="mine",

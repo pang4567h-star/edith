@@ -3,7 +3,7 @@
 The join itself is unit-tested in test_projects_view.py; this file exercises
 the three endpoints (list, detail, open) and the two things only the server
 layer can get wrong: wiring `_snapshot_or_empty()` (not the raw roster, so
-JARVIS's own runs stay uncounted) and validating `open`'s path against the
+EDITH's own runs stay uncounted) and validating `open`'s path against the
 project's own known directories before handing it to `actions`.
 """
 
@@ -18,14 +18,14 @@ import session_watch as sw
 
 # What the dashboard's own page sends. `POST /api/projects/open` opens an
 # editor, a Terminal or a browser on this machine, so the app refuses it
-# from anywhere that is not a page JARVIS serves.
+# from anywhere that is not a page EDITH serves.
 BROWSER = {"Origin": "http://localhost:5173"}
 
 
 @pytest.fixture
 def wired(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     import data_paths
     importlib.reload(data_paths)
     import run_store
@@ -91,9 +91,9 @@ def test_a_project_from_the_roster_appears(wired):
     assert "runs" not in projects[0]
 
 
-def test_jarvis_own_run_session_is_not_counted_as_a_conversation(wired):
+def test_edith_own_run_session_is_not_counted_as_a_conversation(wired):
     """The exact bug this project's CLAUDE.md names: 12 conversations became
-    16 when JARVIS's own spawned runs were counted as the user's work."""
+    16 when EDITH's own spawned runs were counted as the user's work."""
     server, store = wired
     run_id = store.create_run("build it", "tony-starks-website", "/tmp/tsw", "voice")
     with TestClient(server.app, headers=BROWSER) as c:

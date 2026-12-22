@@ -7,7 +7,7 @@ Two shapes, and both were open.
    no way to ask for no timeout", "a bound that can be set to zero is a bound
    an operator can accidentally remove, and the thing it is protecting is a
    permit the whole pipeline shares". They then checked only `> 0`, so
-   `JARVIS_RUN_TIMEOUT_SEC=inf` and `=1e30` were both accepted and the wall
+   `EDITH_RUN_TIMEOUT_SEC=inf` and `=1e30` were both accepted and the wall
    clock was gone.
 
 2. `server._env_value_problem` is the one validator every HTTP-writable
@@ -54,7 +54,7 @@ def _resolvers() -> dict:
         # how it happens to be written this month.
         for sub in ast.walk(node):
             if (isinstance(sub, ast.Constant) and isinstance(sub.value, str)
-                    and sub.value.startswith("JARVIS_")):
+                    and sub.value.startswith("EDITH_")):
                 out[node.name] = sub.value
                 break
     return out
@@ -66,14 +66,14 @@ RESOLVERS = _resolvers()
 def test_the_resolvers_are_found_in_the_source():
     assert set(RESOLVERS) == {"_resolve_default_timeout", "_resolve_idle"}, \
         RESOLVERS
-    assert set(RESOLVERS.values()) == {"JARVIS_RUN_TIMEOUT_SEC",
-                                       "JARVIS_RUN_IDLE_SEC"}, RESOLVERS
+    assert set(RESOLVERS.values()) == {"EDITH_RUN_TIMEOUT_SEC",
+                                       "EDITH_RUN_IDLE_SEC"}, RESOLVERS
 
 
 @pytest.fixture
 def executor(monkeypatch):
-    monkeypatch.delenv("JARVIS_RUN_TIMEOUT_SEC", raising=False)
-    monkeypatch.delenv("JARVIS_RUN_IDLE_SEC", raising=False)
+    monkeypatch.delenv("EDITH_RUN_TIMEOUT_SEC", raising=False)
+    monkeypatch.delenv("EDITH_RUN_IDLE_SEC", raising=False)
     import run_executor
     importlib.reload(run_executor)
     return run_executor
@@ -138,9 +138,9 @@ def test_the_maximum_is_a_working_day_or_less(executor):
 
 @pytest.fixture
 def server(monkeypatch, tmp_path):
-    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
-    monkeypatch.setenv("JARVIS_ENV_FILE", str(tmp_path / ".env"))
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
+    monkeypatch.setenv("EDITH_ENV_FILE", str(tmp_path / ".env"))
     import data_paths
     importlib.reload(data_paths)
     import run_store

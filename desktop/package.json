@@ -1,8 +1,8 @@
 {
-  "name": "jarvis-desktop",
+  "name": "edith-desktop",
   "version": "1.0.0",
   "private": true,
-  "description": "JARVIS in its own app window",
+  "description": "EDITH in its own app window",
   "main": "main.js",
   "scripts": {
     "start": "electron ."

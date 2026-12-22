@@ -26,7 +26,7 @@ async def _wait_for(predicate, timeout: float = 3.0, interval: float = 0.02) -> 
 
 
 def test_the_first_poll_is_silent_no_matter_what_is_running(tmp_path):
-    """Starting JARVIS must not announce the fourteen sessions already open."""
+    """Starting EDITH must not announce the fourteen sessions already open."""
     root = tmp_path / ".claude"
     for i in range(3):
         write_roster(root, pid=os.getpid(), session_id=f"s{i}", cwd=f"/p/{i}",

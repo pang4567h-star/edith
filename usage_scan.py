@@ -51,7 +51,7 @@ Absence is preserved as absence. A machine with no transcripts reports
 `measured: False` and an empty list — never a confident zero. A session whose
 transcript holds no assistant turn has `context_tokens: None`, not 0.
 
-And JARVIS's own machinery is not the user's work. His brain (identified by
+And EDITH's own machinery is not the user's work. His brain (identified by
 its cwd, exactly as `session_watch` identifies it) and every run he spawned
 (a run id IS its `--session-id`) are reported in their own bucket and never
 added into the user's totals.
@@ -73,7 +73,7 @@ from pathlib import Path
 
 import session_watch
 
-log = logging.getLogger("jarvis.usage_scan")
+log = logging.getLogger("edith.usage_scan")
 
 # How recently a subagent transcript must have been written for the agent to
 # read as "working". Files are all we have here — there is no process to
@@ -569,7 +569,7 @@ class SessionUsage:
     first_at: float | None
     last_at: float | None
     context_tokens: int | None     # the last turn's carried context, or None
-    own: bool = False              # JARVIS's own machinery, not the user's
+    own: bool = False              # EDITH's own machinery, not the user's
 
     @property
     def total_tokens(self) -> Tokens:
@@ -729,7 +729,7 @@ def report(roots: list[Path] | None = None, *, now: float | None = None,
             own=own,
         ))
         # Day and model buckets are attached to the session so the report can
-        # roll up the USER's days without JARVIS's runs in them.
+        # roll up the USER's days without EDITH's runs in them.
         sessions[-1]._by_day = by_day        # type: ignore[attr-defined]
 
     cache.forget_missing(live_paths)

@@ -1,5 +1,5 @@
 """
-JARVIS preflight -- first-run environment checks.
+EDITH preflight -- first-run environment checks.
 
 Every one of these has already bitten this project: `claude` missing or too
 old, not logged in (the voice brain runs on the user's *subscription*, never
@@ -40,7 +40,7 @@ from typing import Optional
 import claude_env
 import screen
 
-log = logging.getLogger("jarvis.preflight")
+log = logging.getLogger("edith.preflight")
 
 # CLAUDE.md: "2.1.224 or newer" -- cross-session messaging does not exist
 # below that. Compared as a tuple of ints, never as a string: "2.1.9" is
@@ -360,7 +360,7 @@ async def _check_accessibility(timeout: float = DEFAULT_CHECK_TIMEOUT) -> Check:
         # Nothing to grant: answer_dialog, the one thing that needs it, is
         # not offered on Windows at all (server._keypress_supported).
         return Check(name="accessibility", status=STATUS_OK,
-                     message="Not needed on Windows: JARVIS does not press keys "
+                     message="Not needed on Windows: EDITH does not press keys "
                              "in other terminals here.")
     if sys.platform != "darwin" or not shutil.which("osascript"):
         return Check(
@@ -385,7 +385,7 @@ async def _check_accessibility(timeout: float = DEFAULT_CHECK_TIMEOUT) -> Check:
             status=STATUS_FAIL,
             message="osascript is not granted Accessibility (assistive access); answer_dialog's keystroke will fail.",
             remedy=(
-                "macOS attributes this to the app that launched JARVIS, not to "
+                "macOS attributes this to the app that launched EDITH, not to "
                 "python or osascript. Grant that app under System Settings -> "
                 "Privacy & Security -> Accessibility, or start the server from a "
                 "terminal that already has it. If the app is already ticked and "
@@ -405,7 +405,7 @@ async def _check_accessibility(timeout: float = DEFAULT_CHECK_TIMEOUT) -> Check:
 
 
 def _check_screen_recording_sync() -> Check:
-    """Whether JARVIS may see the screen at all -- asked, never demonstrated.
+    """Whether EDITH may see the screen at all -- asked, never demonstrated.
 
     The same lesson as Accessibility one permission along, and worse in one
     respect: Accessibility fails loudly (AppleScript error -1728), while a
@@ -430,7 +430,7 @@ def _check_screen_recording_sync() -> Check:
 
     if granted is True:
         return Check(name="screen_recording", status=STATUS_OK,
-                     message="JARVIS has Screen Recording access.")
+                     message="EDITH has Screen Recording access.")
     if granted is None:
         return Check(
             name="screen_recording", status=STATUS_WARN,
@@ -439,9 +439,9 @@ def _check_screen_recording_sync() -> Check:
     return Check(
         name="screen_recording",
         status=STATUS_FAIL,
-        message="JARVIS has not been granted Screen Recording; look_at_screen will refuse.",
+        message="EDITH has not been granted Screen Recording; look_at_screen will refuse.",
         remedy=(
-            "macOS attributes this to the app that launched JARVIS, not to "
+            "macOS attributes this to the app that launched EDITH, not to "
             "python or screencapture -- the same rule as Accessibility above. "
             "Grant that app Screen Recording under System Settings -> Privacy "
             "& Security -> Screen & System Audio Recording, then RESTART it: "
@@ -451,17 +451,17 @@ def _check_screen_recording_sync() -> Check:
 
 
 def _check_fish_api_key_sync() -> Check:
-    """FISH_API_KEY must be set or JARVIS has no voice -- except on Windows,
+    """FISH_API_KEY must be set or EDITH has no voice -- except on Windows,
     where the system voice stands in (a warning: it works, but not as him)."""
     key = os.environ.get("FISH_API_KEY", "").strip()
     if key and key != "your-fish-audio-api-key-here":
         return Check(name="fish_api_key", status=STATUS_OK, message="FISH_API_KEY is set.")
-    if sys.platform == "win32" and os.environ.get("JARVIS_WINDOWS_TTS", "true").lower() not in ("0", "false", "no"):
+    if sys.platform == "win32" and os.environ.get("EDITH_WINDOWS_TTS", "true").lower() not in ("0", "false", "no"):
         return Check(
             name="fish_api_key",
             status=STATUS_WARN,
             message="FISH_API_KEY is not set; speaking with the Windows system voice.",
-            remedy="For the JARVIS voice, get a Fish Audio API key from fish.audio and set FISH_API_KEY in .env.",
+            remedy="For the EDITH voice, get a Fish Audio API key from fish.audio and set FISH_API_KEY in .env.",
         )
     return Check(
         name="fish_api_key",
@@ -485,7 +485,7 @@ def _check_utf8_mode_sync() -> Check:
         name="utf8_mode", status=STATUS_WARN,
         message="Python is not in UTF-8 mode, so text files are read in the "
                 "Windows ANSI code page.",
-        remedy="Start JARVIS with `python server.py`, or set PYTHONUTF8=1 "
+        remedy="Start EDITH with `python server.py`, or set PYTHONUTF8=1 "
                "before starting it another way.")
 
 
@@ -514,7 +514,7 @@ def _check_anthropic_key_leftover_sync() -> Check:
             "from the brain's child process, but this signals a misconfigured .env."
         ),
         remedy=(
-            "Remove ANTHROPIC_* variables from .env -- JARVIS's voice brain runs "
+            "Remove ANTHROPIC_* variables from .env -- EDITH's voice brain runs "
             "on your Claude subscription, not an API key."
         ),
     )
@@ -537,7 +537,7 @@ def _check_cross_session_inbound_sync() -> Check:
     Steering a session posts to its inbox socket; if the receiving side is
     not configured to accept, steers are held for approval or dropped. The
     fix is `"crossSessionInbound": "accept"` in the user's settings.json,
-    but this function must never write it: the design is that JARVIS offers
+    but this function must never write it: the design is that EDITH offers
     and the user agrees, never a silent write. This function only reads.
     """
     path = _settings_path()
@@ -630,7 +630,7 @@ def enable_cross_session_inbound() -> tuple[bool, str]:
     """Write `"crossSessionInbound": "accept"`, preserving everything else.
 
     Called ONLY after the user has said yes out loud — the design has always
-    been that JARVIS offers and the user agrees, and nothing here should ever
+    been that EDITH offers and the user agrees, and nothing here should ever
     be reached from a preflight check or a background turn.
 
     Read-modify-write on the parsed object: this user's settings.json holds
@@ -654,7 +654,7 @@ def enable_cross_session_inbound() -> tuple[bool, str]:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Written whole, then moved into place, so an interrupted write can
         # never leave a truncated settings.json behind.
-        tmp = path.with_name(path.name + ".jarvis-tmp")
+        tmp = path.with_name(path.name + ".edith-tmp")
         tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         os.replace(tmp, path)
     except OSError as e:

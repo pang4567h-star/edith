@@ -1,4 +1,4 @@
-# Contributing to JARVIS
+# Contributing to EDITH
 
 Thanks for your interest in contributing! Here's how to get involved.
 
@@ -8,7 +8,7 @@ Thanks for your interest in contributing! Here's how to get involved.
 2. Clone your fork
 3. Follow the setup instructions in the README
 4. Make your changes
-5. Test that JARVIS still works (start the server, talk to him)
+5. Test that EDITH still works (start the server, talk to him)
 6. Submit a PR
 
 ## What We're Looking For
@@ -18,7 +18,7 @@ Thanks for your interest in contributing! Here's how to get involved.
 - **Windows/Linux support** — the AppleScript integrations are macOS-only, cross-platform alternatives welcome
 - **Better error handling** — things fail silently in places
 - **Voice improvements** — alternative TTS providers, better speech recognition
-- **New actions** — extend what JARVIS can do
+- **New actions** — extend what EDITH can do
 
 ## Code Style
 
@@ -26,8 +26,8 @@ Yes, `server.py` is a 5,600-line monolith. It works. If you want to refactor par
 
 - Keep voice responses short (1-2 sentences max)
 - Don't add dependencies unless necessary
-- Test your changes by actually talking to JARVIS
-- Keep the personality consistent — British butler, dry wit, economy of language
+- Test your changes by actually talking to EDITH
+- Keep the personality consistent — calm, precise, Korean-speaking EDITH; economy of language; never "sir"
 
 ## What NOT to Do
 
