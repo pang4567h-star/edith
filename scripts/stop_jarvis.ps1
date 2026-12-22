@@ -16,6 +16,13 @@ foreach ($name in 'frontend', 'server') {
 $ids += Get-NetTCPConnection -LocalPort 8340, 5173 -State Listen -ErrorAction SilentlyContinue |
     Select-Object -ExpandProperty OwningProcess
 
+# The desktop app window, if open: only the electron.exe inside this project.
+$root = Split-Path -Parent $PSScriptRoot
+$app = Join-Path $root 'desktop\node_modules\electron\dist\electron.exe'
+Get-Process -Name electron -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $app } |
+    ForEach-Object { & taskkill.exe /PID $_.Id /T /F 2>$null | Out-Null }
+
 foreach ($id in ($ids | Where-Object { $_ } | Sort-Object -Unique)) {
     $p = Get-Process -Id $id -ErrorAction SilentlyContinue
     if ($p -and $p.ProcessName -in 'python', 'node', 'cmd') {

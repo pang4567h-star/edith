@@ -1,0 +1,16 @@
+{
+  "name": "jarvis-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JARVIS in its own app window",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "allowScripts": {
+    "electron": true
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  }
+}

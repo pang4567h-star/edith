@@ -243,7 +243,9 @@ SHORT_UTTERANCE_TOKENS = 2
 Synthesize = Callable[[str], Awaitable[Optional[bytes]]]
 Emit = Callable[[dict], Awaitable[None]]
 
-_TOKEN_RE = re.compile(r"[a-z0-9']+")
+# Hangul (syllables + jamo) counts as words too, or a Korean sentence has no
+# tokens at all and `classify` drops it as an echo.
+_TOKEN_RE = re.compile(r"[a-z0-9'가-힣ㄱ-ㆎ]+")
 
 
 def _tokens(text: str) -> list[str]:
@@ -263,7 +265,8 @@ def _tokens(text: str) -> list[str]:
 # related — "what did you mean by that", "what do you mean", "can you
 # explain that again", "say more about that". Those go to the brain like any
 # other turn.
-_REPLAY_FILLER = frozenset({"sorry", "jarvis", "please", "um", "uh", "i'm"})
+_REPLAY_FILLER = frozenset({"sorry", "jarvis", "please", "um", "uh", "i'm",
+                            "자비스", "자비스야", "저기", "음", "어"})
 _REPLAY_TRIGGERS = frozenset({
     ("say", "that", "again"),
     ("say", "it", "again"),
@@ -285,7 +288,17 @@ def _is_replay_request(toks: list[str]) -> bool:
         i += 1
     while j > i and toks[j - 1] in _REPLAY_FILLER:
         j -= 1
-    return tuple(toks[i:j]) in _REPLAY_TRIGGERS
+    if tuple(toks[i:j]) in _REPLAY_TRIGGERS:
+        return True
+    # Korean: "다시 말해 줘", "다시 말해줘", "뭐라고", "한 번 더 말해 줘" -- whole utterance only.
+    said = "".join(toks[i:j])
+    return said in _REPLAY_TRIGGERS_KO
+
+
+_REPLAY_TRIGGERS_KO = frozenset({
+    "다시말해줘", "다시말해줄래", "다시말해봐", "다시말해주세요", "뭐라고", "뭐라고요",
+    "한번더말해줘", "한번더말해주세요", "다시한번말해줘", "다시한번말해주세요",
+})
 
 
 @dataclass

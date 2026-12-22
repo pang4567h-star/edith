@@ -9,6 +9,8 @@ import pytest_asyncio
 def _never_spawn_a_real_brain(monkeypatch):
     """server.lifespan builds the brain but must not start `claude` under test."""
     monkeypatch.setenv("JARVIS_BRAIN_AUTOSTART", "0")
+    # Never load the real Whisper model in tests; local recognition has its own.
+    monkeypatch.setenv("JARVIS_STT", "browser")
 
 
 @pytest.fixture(autouse=True)

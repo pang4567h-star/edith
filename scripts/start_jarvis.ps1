@@ -84,11 +84,25 @@ if (-not (Test-Port 5173)) {
 
 if ($NoBrowser) { exit 0 }
 
-# Chrome specifically: the microphone needs its Web Speech API.
+# The JARVIS desktop app (Electron, desktop\): its own window, no browser.
+# Speech recognition runs on the server (Whisper), so no Chrome is needed.
+$electron = Join-Path $root 'desktop\node_modules\electron\dist\electron.exe'
+if (Test-Path $electron) {
+    Start-Process -FilePath $electron -ArgumentList ('"' + (Join-Path $root 'desktop') + '"') `
+        -WorkingDirectory (Join-Path $root 'desktop')
+    exit 0
+}
+
+# Fallback when the app is not installed: Chrome in app mode.
 $chrome = $null
 foreach ($key in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe',
                  'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe') {
     if (-not $chrome -and (Test-Path $key)) { $chrome = (Get-ItemProperty $key).'(default)' }
 }
-if ($chrome -and (Test-Path $chrome)) { Start-Process $chrome $url }
+# --app: its own window with no tabs or address bar, so JARVIS looks and
+# behaves like a program (own taskbar entry, Alt+Tab). Still Chrome under the
+# hood, because the microphone needs Chrome's Web Speech API.
+if ($chrome -and (Test-Path $chrome)) {
+    Start-Process $chrome -ArgumentList "--app=$url", '--start-maximized'
+}
 else { Start-Process $url }

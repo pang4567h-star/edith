@@ -481,3 +481,109 @@ html, body {
 }
 #hush:hover { color: #eaf8ff; border-color: rgba(79, 209, 255, 0.75); }
 #hush[hidden] { display: none; }
+
+/* ── HUD (circular interface) ─────────────────────────────────────────── */
+#jarvis-label { display: none; }       /* the name now sits in the core */
+
+.hud-panel {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  color: rgba(120, 225, 255, 0.85);
+  font-family: 'Consolas', 'Segoe UI', monospace;
+  text-shadow: 0 0 8px rgba(60, 200, 255, 0.6);
+}
+
+#hud-clock { top: 28px; left: 36px; }
+#hud-time {
+  font-size: 56px;
+  font-weight: 300;
+  letter-spacing: 4px;
+  line-height: 1;
+}
+#hud-date {
+  margin-top: 6px;
+  font-size: 13px;
+  letter-spacing: 3px;
+  opacity: 0.7;
+}
+
+#hud-system {
+  left: 36px;
+  bottom: 40px;
+  width: 230px;
+  padding: 14px 16px;
+  border: 1px solid rgba(80, 200, 255, 0.25);
+  background: linear-gradient(135deg, rgba(10, 40, 55, 0.55), rgba(5, 15, 22, 0.35));
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+.hud-title {
+  font-size: 11px;
+  letter-spacing: 4px;
+  opacity: 0.6;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(80, 200, 255, 0.2);
+  padding-bottom: 6px;
+}
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 5px 0;
+}
+.hud-row span { opacity: 0.55; }
+.hud-row b { font-weight: 500; }
+#hud-state[data-state="thinking"] { color: rgb(255, 196, 92); text-shadow: 0 0 8px rgba(255, 160, 60, 0.7); }
+#hud-state[data-state="speaking"] { color: rgb(170, 245, 255); }
+#hud-link[data-ok="false"] { color: rgb(255, 110, 110); text-shadow: 0 0 8px rgba(255, 80, 80, 0.6); }
+.hud-bar {
+  display: block;
+  width: 110px;
+  height: 6px;
+  border: 1px solid rgba(80, 200, 255, 0.35);
+}
+.hud-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: rgba(100, 220, 255, 0.85);
+  box-shadow: 0 0 8px rgba(60, 200, 255, 0.8);
+  transition: width 0.08s linear;
+}
+
+#hud-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  width: min(760px, 70vw);
+  text-align: center;
+  z-index: 10;
+  pointer-events: none;
+  font-family: 'Malgun Gothic', 'Segoe UI', sans-serif;
+}
+#hud-caption > div {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  margin: 6px 0;
+  line-height: 1.5;
+}
+#hud-caption > div.show { opacity: 1; }
+#hud-cap-user { font-size: 15px; color: rgba(200, 230, 240, 0.75); }
+#hud-cap-jarvis {
+  font-size: 19px;
+  color: rgb(150, 235, 255);
+  text-shadow: 0 0 10px rgba(60, 200, 255, 0.7);
+}
+#status-text { bottom: 30px; }
+
+@media (max-width: 900px) {
+  #hud-system { display: none; }
+  #hud-time { font-size: 36px; }
+}
+#mic-level { display: none; }   /* replaced by the MIC bar in the SYSTEM panel */
+/* game-mode power button: warm, so it is not mistaken for the mic */
+#controls #btn-power { color: rgba(255, 170, 90, 0.6); border-color: rgba(255, 170, 90, 0.25); }
+#controls #btn-power:hover { color: rgb(255, 190, 120); border-color: rgba(255, 170, 90, 0.7); background: rgba(255, 150, 60, 0.12); }

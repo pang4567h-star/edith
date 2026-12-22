@@ -100,6 +100,7 @@ import learning_store
 import notifier
 import sandbox
 import tts
+import stt
 from brain import Brain, BrainConfig, MAX_BOOT_PROJECTS
 from speech import Priority, SpeechScheduler
 
@@ -115,6 +116,9 @@ FISH_VOICE_ID = os.getenv("FISH_VOICE_ID", "612b878b113047d9a770c069c8b4fdfe")  
 FISH_API_URL = "https://api.fish.audio/v1/tts"
 # No Fish key on Windows: speak with the system's own SAPI voice rather than
 # not at all. JARVIS_WINDOWS_TTS=false turns the fallback off (text only).
+# Speech recognition on this machine (Whisper) instead of Chrome's Web Speech
+# API. Told to the page in the "config" frame; the page records and sends audio.
+STT_LOCAL = os.getenv("JARVIS_STT", "local").strip().lower() != "browser"
 WINDOWS_TTS_FALLBACK = os.getenv("JARVIS_WINDOWS_TTS", "true").lower() not in ("0", "false", "no")
 USER_NAME = os.getenv("USER_NAME", "sir")
 _SKIP_PERMISSIONS = os.getenv("JARVIS_SKIP_PERMISSIONS", "true").lower() not in ("0", "false", "no")
@@ -652,11 +656,31 @@ async def _synth_windows(text: str) -> Optional[bytes]:
     return r.audio
 
 
+# When Fish Audio refuses (no credit, bad key, outage), speak with the Windows
+# voice instead of going silent, and skip Fish for a while so every sentence
+# does not pay a failed round trip first.
+FISH_RETRY_AFTER_SEC = 600.0
+_fish_down_until = 0.0
+
+
+def _windows_fallback_ok() -> bool:
+    return WINDOWS_TTS_FALLBACK and tts.windows_speech_available()
+
+
 async def _synth_for_speech(text: str) -> Optional[bytes]:
+    global _fish_down_until
     if voice_backend() == "windows":
+        return await _synth_windows(text)
+    if _windows_fallback_ok() and time.monotonic() < _fish_down_until:
         return await _synth_windows(text)
     r = await tts.synthesize_chunk(text, api_key=FISH_API_KEY, voice_id=FISH_VOICE_ID, client=_tts_client)
     if r is None:
+        if _windows_fallback_ok():
+            if time.monotonic() >= _fish_down_until:
+                log.warning("Fish Audio failed; speaking with the Windows voice for the next "
+                            f"{int(FISH_RETRY_AFTER_SEC // 60)} minutes")
+            _fish_down_until = time.monotonic() + FISH_RETRY_AFTER_SEC
+            return await _synth_windows(text)
         return None
     _session_tokens["tts_calls"] += 1
     _append_usage_entry(0, 0, "tts")
@@ -692,15 +716,15 @@ def _fmt_reset(ts) -> str:
 # (the "failed" event) and _handle_utterance (a turn attempted while already
 # failed) so the two auth lines never drift apart -- each keeps its own
 # pre-existing generic line otherwise.
-_AUTH_BRAIN_DOWN_LINE = ("Claude Code's login has expired, sir — run `claude` in a "
-                        "terminal and log in, then restart me.")
+_AUTH_BRAIN_DOWN_LINE = ("클로드 코드 로그인이 만료됐어요. 터미널에서 claude를 실행해 "
+                        "다시 로그인한 뒤 저를 재시작해 주세요.")
 _AUTH_REMEDY_LOG_LINE = ("brain: giving up — Claude Code's OAuth login has expired. "
                          "Remedy: run `claude` in a terminal and log in, then restart JARVIS.")
 
 # "Say that again" before JARVIS has said anything this session (or after
 # whatever he last said has aged out of history): there is nothing held to
 # replay. Said, not silently ignored -- the user asked a question.
-NOTHING_TO_REPLAY_LINE = "I'm afraid I've nothing to repeat yet, sir."
+NOTHING_TO_REPLAY_LINE = "아직 다시 말씀드릴 내용이 없어요."
 
 # Shown (never spoken) while a context rotation is in progress. Collecting the
 # handover and swapping the process takes a few seconds during which JARVIS
@@ -709,7 +733,7 @@ NOTHING_TO_REPLAY_LINE = "I'm afraid I've nothing to repeat yet, sir."
 # swap finished; the user found that annoying the moment he knew what it was,
 # and he was right -- a visual is the honest signal, and the sentence was
 # noise. So: a banner and an orb state for the duration, and nothing said.
-ROTATION_BUSY_LINE = "Gathering my thoughts — one moment, sir."
+ROTATION_BUSY_LINE = "생각을 정리하는 중이에요. 잠시만요."
 
 # Said by the user, not by JARVIS. A memory writer is refused for as long as
 # anything foreign sits in the generation that would compose it — a web page,
@@ -726,13 +750,37 @@ FRESH_START_PHRASES = (
     "start over", "clear your head", "clear your mind", "clear your context",
     "new conversation", "forget this conversation", "wipe your memory of this",
 )
-FRESH_START_LINE = "Cleared, sir — nothing of that conversation left. Go ahead."
+FRESH_START_LINE = "대화를 초기화했어요. 말씀하세요."
 
 
 def _is_fresh_start(text: str) -> bool:
     """Whether the user just asked for a clean generation."""
     t = " ".join(_action_words(text))
-    return any(p in t for p in FRESH_START_PHRASES)
+    if any(p in t for p in FRESH_START_PHRASES):
+        return True
+    compact = "".join(text.split())
+    return any(p in compact for p in FRESH_START_PHRASES_KO)
+
+
+# "자비스 셧다운" / "자비스 종료해" / "자비스 꺼져": turn everything off by
+# voice (same as the game-mode button).
+# The whole utterance must be the command -- his name, the word, an optional
+# polite ending -- so talking ABOUT a shutdown never triggers one. Whisper's
+# usual spellings of the name are accepted.
+_SHUTDOWN_RE = re.compile(
+    r"^(자비스|쟈비스|재비스|저비스|자비쓰|jarvis|travis)(야|아)?"
+    r"(셧다운|셧따운|셔다운|shutdown|종료|꺼)"
+    r"(해|해줘|해줄래|해주세요|해라|하자|시켜|시켜줘|져|줘|라|주세요|줄래)?$"
+)
+SHUTDOWN_LINE = "시스템을 종료합니다. 다음에 또 불러 주세요."
+
+
+def _is_shutdown_command(text: str) -> bool:
+    compact = re.sub(r"[\s.,!?~·'\"-]", "", text or "").lower()
+    return bool(_SHUTDOWN_RE.match(compact))
+
+
+FRESH_START_PHRASES_KO = ("대화초기화", "대화를초기화", "새대화시작", "새대화를시작")
 
 
 def _action_words(text: str) -> list[str]:
@@ -751,23 +799,45 @@ async def _on_brain_state(state: str, info: dict) -> None:
         now = time.time()
         if now - _brain_notice_at["restarting"] > 60:
             _brain_notice_at["restarting"] = now
-            await speech.say("Rebooting my language systems, one moment.", Priority.NORMAL)
+            await speech.say("언어 시스템을 재시작하고 있어요. 잠시만요.", Priority.NORMAL)
     elif state == "failed":
         line = (_AUTH_BRAIN_DOWN_LINE if info.get("failure_reason") == "auth"
-               else "My language systems are down, sir. Check the server log.")
+               else "언어 시스템이 멈췄어요. 서버 로그를 확인해 주세요.")
         await speech.say(line, Priority.URGENT, immediate=True)
     elif state == "rate_limited":
-        await speech.say(f"I've hit the usage limit until {_fmt_reset(info.get('resets_at'))}, sir.",
+        await speech.say(f"사용 한도에 도달했어요. {_fmt_reset_ko(info.get('resets_at'))}까지 기다려야 해요.",
                          Priority.NORMAL)
+
+
+def _honorific_name() -> str:
+    """"아키님, " when USER_NAME is set, else nothing."""
+    name = os.getenv("USER_NAME", "").strip()
+    return f"{name}님, " if name else ""
 
 
 def _greeting() -> str:
     hour = datetime.now().hour
-    if hour < 12:
-        return "Good morning, sir."
-    if hour < 17:
-        return "Good afternoon, sir."
-    return "Good evening, sir."
+    if 5 <= hour < 12:
+        return f"{_honorific_name()}좋은 아침이에요."
+    if 12 <= hour < 18:
+        return f"{_honorific_name()}좋은 오후예요."
+    return f"{_honorific_name()}좋은 저녁이에요."
+
+
+def _fmt_reset_ko(ts) -> str:
+    """Spoken reset time in Korean: "오늘 오후 3시", "내일 오전 10시", "12월 20일 오후 3시"."""
+    try:
+        when = datetime.fromtimestamp(float(ts))
+    except (TypeError, ValueError, OSError, OverflowError):
+        return "나중"
+    ampm = "오전" if when.hour < 12 else "오후"
+    clock = f"{ampm} {when.hour % 12 or 12}시" + (f" {when.minute}분" if when.minute else "")
+    days = (when.date() - datetime.now().date()).days
+    if days <= 0:
+        return f"오늘 {clock}"
+    if days == 1:
+        return f"내일 {clock}"
+    return f"{when.month}월 {when.day}일 {clock}"
 
 
 def _tool_connect_host(bind_host: str) -> str:
@@ -1117,7 +1187,7 @@ async def _start_fresh() -> None:
         except Exception as e:
             log.error(f"fresh start failed: {e}", exc_info=True)
             if speech is not None:
-                await speech.say("I couldn't clear it, sir.", Priority.NORMAL)
+                await speech.say("초기화하지 못했어요.", Priority.NORMAL)
             return
     log.info("fresh start: generation discarded at the user's request")
     if speech is not None:
@@ -1699,17 +1769,17 @@ async def _handle_utterance(text: str) -> None:
                 await speech.end_turn(utt)  # a turn that never ends would wedge the mouth
         except Exception as e:
             log.error(f"brain turn failed: {e}", exc_info=True)
-            await speech.say("I lost my train of thought, sir. Say that again?", Priority.NORMAL)
+            await speech.say("생각이 끊겼어요. 다시 말씀해 주시겠어요?", Priority.NORMAL)
             return
         if result.stop_reason == "rate_limited":
             resets = (result.rate_limit or {}).get("resetsAt")
-            await speech.say(f"I've hit the usage limit until {_fmt_reset(resets)}, sir.", Priority.NORMAL)
+            await speech.say(f"사용 한도에 도달했어요. {_fmt_reset_ko(resets)}까지 기다려야 해요.", Priority.NORMAL)
         elif result.stop_reason == "error":
             log.error(f"brain error: {result.error}")
-            await speech.say("My language systems returned an error, sir. Check the server log.",
+            await speech.say("언어 시스템에서 오류가 났어요. 서버 로그를 확인해 주세요.",
                              Priority.NORMAL)
         elif result.stop_reason in ("timeout", "died", "not_running"):
-            await speech.say("I lost my train of thought, sir. Say that again?", Priority.NORMAL)
+            await speech.say("생각이 끊겼어요. 다시 말씀해 주시겠어요?", Priority.NORMAL)
         elif not result.text.strip():
             await _voice_emit({"type": "status", "state": "idle"})
         log.info(f"JARVIS: {result.text.strip()[:300]}")
@@ -3496,7 +3566,7 @@ async def _perform_steer(item: _StagedSteer) -> None:
                 record("readback_failed")
                 return
             record("cancelled_by_user")
-            await speech.say("Cancelled, sir.", Priority.NORMAL)
+            await speech.say("취소했어요.", Priority.NORMAL)
             return
         if not heard:
             # TTS wedged or the transport was abandoned mid-utterance: never
@@ -3505,7 +3575,7 @@ async def _perform_steer(item: _StagedSteer) -> None:
             return
         if await speech.open_cancel_window(STEER_CANCEL_WINDOW):
             record("cancelled_by_user")
-            await speech.say("Cancelled, sir.", Priority.NORMAL)
+            await speech.say("취소했어요.", Priority.NORMAL)
             return
 
         outcome = await asyncio.to_thread(
@@ -3591,14 +3661,14 @@ async def _perform_command(item: _StagedCommand) -> None:
                 record("readback_failed")
                 return
             record("cancelled_by_user")
-            await speech.say("Cancelled, sir.", Priority.NORMAL)
+            await speech.say("취소했어요.", Priority.NORMAL)
             return
         if not heard:
             record("readback_failed")
             return
         if await speech.open_cancel_window(STEER_CANCEL_WINDOW):
             record("cancelled_by_user")
-            await speech.say("Cancelled, sir.", Priority.NORMAL)
+            await speech.say("취소했어요.", Priority.NORMAL)
             return
 
         # In the project directory: a start command means nothing in the wrong
@@ -3701,14 +3771,14 @@ async def _perform_dialog(item: _StagedDialog) -> None:
                 record("readback_failed")
                 return
             record("cancelled_by_user")
-            await speech.say("Cancelled, sir.", Priority.NORMAL)
+            await speech.say("취소했어요.", Priority.NORMAL)
             return
         if not heard:
             record("readback_failed")
             return
         if await speech.open_cancel_window(STEER_CANCEL_WINDOW):
             record("cancelled_by_user")
-            await speech.say("Cancelled, sir.", Priority.NORMAL)
+            await speech.say("취소했어요.", Priority.NORMAL)
             return
 
         outcome = await dialog.answer(item.pid, item.key)
@@ -6949,8 +7019,14 @@ async def voice_handler(ws: WebSocket):
         # Through this client's own queue, not straight down the socket, so
         # the opening frames cannot be overtaken by a broadcast that lands
         # while they are in flight.
-        _enqueue(queue, {"type": "config", "muteMicDuringSpeech": MUTE_MIC_DURING_SPEECH})
+        _enqueue(queue, {"type": "config", "muteMicDuringSpeech": MUTE_MIC_DURING_SPEECH,
+                         "stt": "local" if STT_LOCAL else "browser"})
         _enqueue(queue, {"type": "status", "state": "idle"})
+
+        # Local speech recognition: load Whisper in the background now, so the
+        # first sentence does not wait for it.
+        if STT_LOCAL:
+            _spawn(stt.warm_up())
 
         global _last_greeting_time
         if speech is not None and time.time() - _last_greeting_time > 60:
@@ -6988,6 +7064,26 @@ async def voice_handler(ws: WebSocket):
                 log.info("hush: stopped by the user")
                 await speech.barge_in(keep_unread=False, reason="hush (key)")
                 continue
+            if kind == "speech_audio":
+                # One utterance recorded by the page (16 kHz mono 16-bit PCM,
+                # base64), recognised here by Whisper and then handled exactly
+                # like a final transcript from the browser's own recogniser.
+                try:
+                    pcm = base64.b64decode(str(msg.get("data", "")), validate=True)
+                except (ValueError, TypeError):
+                    continue
+                pcm = pcm[: stt.SAMPLE_RATE * 2 * 30]          # at most 30 s
+                try:
+                    text = await stt.transcribe(pcm)
+                except Exception as e:  # noqa: BLE001
+                    log.error(f"speech recognition failed: {e}")
+                    _enqueue(queue, {"type": "text", "text": "음성 인식에 실패했어요. 서버 로그를 확인해 주세요."})
+                    continue
+                if not text:
+                    continue
+                _enqueue(queue, {"type": "heard", "text": text})
+                msg = {"type": "transcript", "isFinal": True, "text": text}
+                kind = "transcript"
             if kind == "interim":
                 # Logged because its ABSENCE is the diagnosis. A session that
                 # is capturing but returning nothing looks identical, from
@@ -7031,6 +7127,10 @@ async def voice_handler(ws: WebSocket):
                     log.info(f"User ({verdict}, ignored, {ago}): {text}")
                     continue
                 log.info(f"User: {text}")
+                if _is_shutdown_command(text):
+                    log.info("Shutdown requested by voice")
+                    _spawn(_voice_shutdown())
+                    continue
                 if _is_fresh_start(text):
                     _spawn(_start_fresh())
                     continue
@@ -7283,6 +7383,53 @@ async def api_restart():
         os.execv(sys.executable, [sys.executable, __file__, *sys.argv[1:]])
     asyncio.create_task(_restart())
     return {"status": "restarting"}
+
+
+@app.post("/api/shutdown")
+async def api_shutdown():
+    """Turn JARVIS off completely: app window, page server, this server, the
+    brain and Whisper -- nothing left using the GPU or CPU (game mode).
+
+    Runs scripts/stop_jarvis.ps1 through `cmd /c start`, so the script is an
+    orphan rather than our child: the stop script tree-kills this server, and
+    it must not take itself down halfway through.
+    """
+    if sys.platform != "win32" or not _stop_script().exists():
+        return JSONResponse({"status": "unsupported"}, status_code=501)
+    log.info("Shutdown requested (game mode) — stopping everything")
+
+    asyncio.create_task(_shutdown_everything(0.5))   # let this response reach the page
+    return {"status": "shutting_down"}
+
+
+def _stop_script() -> Path:
+    return Path(__file__).parent / "scripts" / "stop_jarvis.ps1"
+
+
+async def _shutdown_everything(delay: float = 0.0) -> None:
+    """Run stop_jarvis.ps1 as an orphan (see api_shutdown)."""
+    import subprocess
+    script = _stop_script()
+    if sys.platform != "win32" or not script.exists():
+        log.error("shutdown: not supported here")
+        return
+    await asyncio.sleep(delay)
+    subprocess.Popen(
+        ["cmd.exe", "/c", "start", "", "/b", "powershell.exe", "-NoProfile",
+         "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(script)],
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
+async def _voice_shutdown() -> None:
+    """Say goodbye, let it finish playing, then turn everything off."""
+    try:
+        utt = await speech.say(SHUTDOWN_LINE, Priority.URGENT, immediate=True)
+        await speech.wait_for(utt, timeout=8.0)
+    except Exception as e:  # noqa: BLE001 -- the goodbye is not worth staying on for
+        log.warning(f"shutdown goodbye failed: {e}")
+    await _shutdown_everything(0.3)
 
 
 # ---------------------------------------------------------------------------

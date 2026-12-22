@@ -70,7 +70,7 @@ def _drain_until(ws, predicate, limit=10):
 def test_connect_sends_config_and_idle(client):
     c, server = client
     with c.websocket_connect("/ws/voice") as ws:
-        assert ws.receive_json() == {"type": "config", "muteMicDuringSpeech": False}
+        assert ws.receive_json() == {"type": "config", "muteMicDuringSpeech": False, "stt": "browser"}
         assert ws.receive_json() == {"type": "status", "state": "idle"}
 
 
@@ -280,3 +280,115 @@ def test_fmt_reset_names_the_day_when_it_is_not_today(client):
     assert far.endswith(" at 10 AM") and any(ch.isdigit() for ch in far.split(" at ")[0])
     assert server._fmt_reset(None) == "later"
     assert server._fmt_reset("not a time") == "later"
+
+
+def test_speech_audio_is_transcribed_and_handled_like_a_transcript(client, monkeypatch):
+    """Local (Whisper) recognition: recorded audio in, "heard" back, then the
+    same path as a browser transcript."""
+    import base64 as _b64
+    c, server = client
+    got = {}
+
+    async def fake_transcribe(pcm):
+        got["bytes"] = len(pcm)
+        return "안녕 자비스"
+
+    handled = []
+
+    async def fake_handle(text):
+        handled.append(text)
+
+    monkeypatch.setattr(server.stt, "transcribe", fake_transcribe)
+    monkeypatch.setattr(server, "_handle_utterance", fake_handle)
+    with c.websocket_connect("/ws/voice") as ws:
+        ws.receive_json(); ws.receive_json()          # config, idle
+        ws.send_json({"type": "speech_audio", "data": _b64.b64encode(b"\x00\x01" * 8000).decode()})
+        seen = _drain_until(ws, lambda m: m["type"] == "heard")
+        assert seen[-1]["text"] == "안녕 자비스"
+    assert got["bytes"] == 16000
+    for _ in range(50):
+        if handled:
+            break
+        time.sleep(0.02)
+    assert handled == ["안녕 자비스"]
+
+
+def test_speech_audio_that_is_not_base64_is_ignored(client, monkeypatch):
+    c, server = client
+    called = []
+
+    async def fake_transcribe(pcm):
+        called.append(pcm)
+        return "x"
+
+    monkeypatch.setattr(server.stt, "transcribe", fake_transcribe)
+    with c.websocket_connect("/ws/voice") as ws:
+        ws.receive_json(); ws.receive_json()
+        ws.send_json({"type": "speech_audio", "data": "not base64!!"})
+        ws.send_json({"type": "mic", "text": "ping"})
+    assert called == []
+
+
+def test_shutdown_starts_the_stop_script_detached(client, monkeypatch):
+    """Game mode: /api/shutdown runs stop_jarvis.ps1 as an orphan (cmd /c start)."""
+    import subprocess as _sp
+    c, server = client
+    calls = []
+    monkeypatch.setattr(_sp, "Popen", lambda args, **kw: calls.append(args))
+    monkeypatch.setattr(server.sys, "platform", "win32")
+    r = c.post("/api/shutdown", headers={"Origin": "http://localhost:5173"})
+    assert r.status_code == 200 and r.json()["status"] == "shutting_down"
+    for _ in range(100):
+        if calls:
+            break
+        time.sleep(0.01)
+    assert calls and calls[0][:3] == ["cmd.exe", "/c", "start"]
+    assert calls[0][-1].endswith("stop_jarvis.ps1")
+
+
+def test_voice_shutdown_says_goodbye_then_stops_everything(client, monkeypatch):
+    """"자비스 셧다운": spoken goodbye, then the same shutdown as the button --
+    and never a brain turn."""
+    c, server = client
+    stopped, handled = [], []
+
+    async def fake_shutdown(delay=0.0):
+        stopped.append(delay)
+
+    async def fake_handle(text):
+        handled.append(text)
+
+    monkeypatch.setattr(server, "_shutdown_everything", fake_shutdown)
+    monkeypatch.setattr(server, "_handle_utterance", fake_handle)
+    with c.websocket_connect("/ws/voice") as ws:
+        ws.receive_json(); ws.receive_json()
+        ws.send_json({"type": "transcript", "isFinal": True, "text": "자비스, 셧다운."})
+        seen = _drain_until(ws, lambda m: m["type"] == "audio")
+        assert seen[-1]["text"].startswith("시스템을 종료합니다")
+        # Play every chunk of the goodbye, as the page would.
+        while not stopped:
+            m = ws.receive_json()
+            if m["type"] == "audio":
+                seen.append(m)
+            if m["type"] == "status" and m.get("state") == "idle":
+                break
+            for a in [x for x in seen if x["type"] == "audio"]:
+                ws.send_json({"type": "played", "utt": a["utt"], "idx": a["idx"]})
+        for _ in range(300):
+            if stopped:
+                break
+            time.sleep(0.02)
+    assert stopped and handled == []
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("자비스 셧다운", True), ("자비스 셧다운 해줘", True), ("Jarvis shutdown", True),
+    ("셧다운", False), ("자비스 셧다운이 뭐야", False), ("미국 정부 셧다운 뉴스 알려줘", False),
+    ("자비스 종료", True), ("자비스 종료해", True), ("자비스, 종료해 줘.", True),
+    ("자비스 꺼져", True), ("자비스 꺼", True), ("자비스 꺼줘", True), ("자비스야 꺼 주세요", True),
+    ("자비스 종료하지 마", False), ("자비스 불 꺼줘", False), ("자비스 프로그램 종료해", False),
+    ("자비스 꺼지지 마", False), ("종료해", False),
+])
+def test_only_the_whole_command_shuts_down(client, text, expected):
+    _, server = client
+    assert server._is_shutdown_command(text) is expected

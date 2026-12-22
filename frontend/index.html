@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>JARVIS</title>
+    <link rel="icon" type="image/png" href="/jarvis-icon.png" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -11,6 +12,12 @@
 
     <!-- Minimal controls — top right -->
     <div id="controls">
+      <button id="btn-power" title="게임 모드: JARVIS 완전히 끄기">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+          <line x1="12" y1="2" x2="12" y2="12"/>
+        </svg>
+      </button>
       <button id="btn-mute" title="Mute/Unmute">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
@@ -30,6 +37,23 @@
       <button id="btn-settings">Settings</button>
       <button id="btn-restart">Restart Server</button>
       <button id="btn-fix-self">Fix Yourself</button>
+    </div>
+
+    <!-- HUD panels -->
+    <div id="hud-clock" class="hud-panel">
+      <div id="hud-time">--:--</div>
+      <div id="hud-date"></div>
+    </div>
+    <div id="hud-system" class="hud-panel">
+      <div class="hud-title">SYSTEM</div>
+      <div class="hud-row"><span>STATE</span><b id="hud-state">--</b></div>
+      <div class="hud-row"><span>LINK</span><b id="hud-link">--</b></div>
+      <div class="hud-row"><span>UPTIME</span><b id="hud-uptime">00:00:00</b></div>
+      <div class="hud-row"><span>MIC</span><i class="hud-bar"><i id="hud-mic"></i></i></div>
+    </div>
+    <div id="hud-caption">
+      <div id="hud-cap-user"></div>
+      <div id="hud-cap-jarvis"></div>
     </div>
 
     <div id="status-text"></div>
