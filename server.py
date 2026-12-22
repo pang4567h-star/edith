@@ -101,6 +101,7 @@ import learning_store
 import notifier
 import sandbox
 import tts
+import voice_settings
 import stt
 from brain import Brain, BrainConfig, MAX_BOOT_PROJECTS
 from speech import Priority, SpeechScheduler
@@ -650,7 +651,8 @@ async def _synth_windows(text: str) -> Optional[bytes]:
     global _windows_speech
     if _windows_speech is None:
         _windows_speech = tts.WindowsSpeech()
-    r = await _windows_speech.synthesize(text)
+    r = await _windows_speech.synthesize(
+        text, speed=voice_settings.synthesis_speed(voice_settings.load()))
     if r is None:
         return None
     log.debug(f"tts (windows): {len(text)} chars, total {r.total_sec:.2f}s")
@@ -674,7 +676,8 @@ async def _synth_for_speech(text: str) -> Optional[bytes]:
         return await _synth_windows(text)
     if _windows_fallback_ok() and time.monotonic() < _fish_down_until:
         return await _synth_windows(text)
-    r = await tts.synthesize_chunk(text, api_key=FISH_API_KEY, voice_id=FISH_VOICE_ID, client=_tts_client)
+    r = await tts.synthesize_chunk(text, api_key=FISH_API_KEY, voice_id=FISH_VOICE_ID, client=_tts_client,
+                                  speed=voice_settings.synthesis_speed(voice_settings.load()))
     if r is None:
         if _windows_fallback_ok():
             if time.monotonic() >= _fish_down_until:
@@ -2632,6 +2635,7 @@ TAINT_EXEMPT_TOOLS = {
         "gated"),
     # The acting tools. They change something; they do not read.
     "spawn_run": "it starts work, it does not read",
+    "adjust_voice": "it reads and sets three numbers of EDITH's own",
     "control_pc": "it starts a PC task, whose screen reading stays in that run",
     "steer_session": "it sends a message, it does not read",
     "answer_dialog": "it presses one key, it does not read",
@@ -6340,6 +6344,64 @@ ACTING_TOOLS.add("control_pc")
 
 
 # ---------------------------------------------------------------------------
+# How EDITH's voice sounds
+# ---------------------------------------------------------------------------
+
+VOICE_PREVIEW_LINE = "안녕하세요, 이디스예요. 지금 목소리는 이렇게 들려요."
+
+
+async def _change_voice(changes: dict) -> dict[str, int]:
+    settings = await asyncio.to_thread(voice_settings.change, changes)
+    if speech is not None:
+        speech.playback_rate = settings["pitch"] / 100
+    await _voice_emit({"type": "voice_settings", **settings})
+    return settings
+
+
+async def tool_adjust_voice(args: dict) -> str:
+    changes = {k: args[k] for k in voice_settings.DEFAULTS if args.get(k) not in (None, "")}
+    if args.get("reset"):
+        changes = dict(voice_settings.DEFAULTS)
+    try:
+        now = await _change_voice(changes) if changes else voice_settings.load()
+    except ValueError as e:
+        return f"That didn't work: {e}."
+    except OSError as e:
+        log.warning("could not save the voice settings: %s", e)
+        return "I couldn't save that."
+    return (f"Volume {now['volume']}, speed {now['speed']}, pitch {now['pitch']} "
+            f"percent; 100 is normal.")
+
+
+TOOL_HANDLERS.update({"adjust_voice": tool_adjust_voice})
+ACTING_TOOLS.add("adjust_voice")
+
+
+@app.get("/api/voice-settings")
+async def api_voice_settings():
+    return voice_settings.load()
+
+
+@app.post("/api/voice-settings")
+async def api_change_voice_settings(request: Request):
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("expected an object")
+        return await _change_voice(body)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/voice-settings/preview")
+async def api_preview_voice():
+    if speech is None:
+        return JSONResponse({"error": "no voice yet"}, status_code=503)
+    await speech.say(VOICE_PREVIEW_LINE, Priority.NORMAL)
+    return {"success": True}
+
+
+# ---------------------------------------------------------------------------
 # GitHub, in half a second
 # ---------------------------------------------------------------------------
 #
@@ -7276,6 +7338,7 @@ async def voice_handler(ws: WebSocket):
         {"type": "stop"}                             halt playback, empty the queue
         {"type": "drop_queued"}                      keep the playing chunk, drop the rest
         {"type": "status", "state": "thinking"|"speaking"|"idle"}
+        {"type": "voice_settings", "volume": 100, "speed": 100, "pitch": 100}
         {"type": "text", "text": "..."}              a chunk TTS could not voice
 
     Run lifecycle events are published on /ws/runs, not here.
@@ -7290,6 +7353,10 @@ async def voice_handler(ws: WebSocket):
         _enqueue(queue, {"type": "config", "muteMicDuringSpeech": MUTE_MIC_DURING_SPEECH,
                          "stt": "local" if STT_LOCAL else "browser"})
         _enqueue(queue, {"type": "status", "state": "idle"})
+        voice = voice_settings.load()
+        _enqueue(queue, {"type": "voice_settings", **voice})
+        if speech is not None:
+            speech.playback_rate = voice["pitch"] / 100
 
         # Local speech recognition: load Whisper in the background now, so the
         # first sentence does not wait for it.

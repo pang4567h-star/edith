@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -44,10 +45,15 @@ class SynthResult:
 
 async def synthesize_chunk(text: str, *, api_key: str, voice_id: str,
                            client: Optional[httpx.AsyncClient] = None,
-                           latency: str = "balanced", timeout: float = 15.0) -> Optional[SynthResult]:
+                           latency: str = "balanced", timeout: float = 15.0,
+                           speed: float = 1.0) -> Optional[SynthResult]:
     text = (text or "").strip()
     if not text or not api_key:
         return None
+    body = {"text": text, "reference_id": voice_id, "format": "mp3",
+            "mp3_bitrate": 128, "latency": latency}
+    if speed != 1.0:
+        body["prosody"] = {"speed": round(speed, 2)}
     own = client is None
     client = client or httpx.AsyncClient(timeout=timeout)
     t0 = time.monotonic()
@@ -57,7 +63,7 @@ async def synthesize_chunk(text: str, *, api_key: str, voice_id: str,
         async with client.stream(
             "POST", FISH_TTS_URL,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"text": text, "reference_id": voice_id, "format": "mp3", "mp3_bitrate": 128, "latency": latency},
+            json=body,
             timeout=timeout,
         ) as resp:
             if resp.status_code != 200:
@@ -88,7 +94,7 @@ async def synthesize_chunk(text: str, *, api_key: str, voice_id: str,
 WINDOWS_VOICE_DEFAULT = "Microsoft David Desktop"
 
 # One line in, one line out, both base64 so no text can break the framing:
-# in, the UTF-8 text; out, the WAV, or "ERR <message>". The voice name comes in
+# in, "<rate> <the UTF-8 text>"; out, the WAV, or "ERR <message>". The voice name comes in
 # through the environment, never spliced into the script.
 _SAPI_WORKER = r"""
 $ErrorActionPreference = 'Stop'
@@ -104,7 +110,9 @@ $out.AutoFlush = $true
 $out.WriteLine('READY')
 while ($null -ne ($line = $in.ReadLine())) {
     try {
-        $text = $utf8.GetString([Convert]::FromBase64String($line))
+        $rate, $b64 = $line.Split(' ')
+        $synth.Rate = [int]$rate
+        $text = $utf8.GetString([Convert]::FromBase64String($b64))
         $ms = New-Object System.IO.MemoryStream
         $synth.SetOutputToWaveStream($ms)
         $synth.Speak($text)
@@ -115,6 +123,11 @@ while ($null -ne ($line = $in.ReadLine())) {
     }
 }
 """
+
+
+def sapi_rate(speed: float) -> int:
+    """SAPI's -10..10 scale, where 10 is three times as fast."""
+    return max(-10, min(10, round(10 * math.log(speed, 3))))
 
 
 def windows_speech_available() -> bool:
@@ -147,7 +160,7 @@ class WindowsSpeech:
             raise OSError(f"speech worker did not start: {line[:80]!r}")
         return proc
 
-    async def synthesize(self, text: str) -> Optional[SynthResult]:
+    async def synthesize(self, text: str, speed: float = 1.0) -> Optional[SynthResult]:
         text = (text or "").strip()
         if not text:
             return None
@@ -156,7 +169,8 @@ class WindowsSpeech:
             try:
                 if self._proc is None or self._proc.returncode is not None:
                     self._proc = await self._start()
-                self._proc.stdin.write(base64.b64encode(text.encode("utf-8")) + b"\n")
+                self._proc.stdin.write(
+                    b"%d %s\n" % (sapi_rate(speed), base64.b64encode(text.encode("utf-8"))))
                 await self._proc.stdin.drain()
                 line = (await asyncio.wait_for(self._proc.stdout.readline(), self.timeout)).strip()
             except (OSError, asyncio.TimeoutError, ValueError) as e:

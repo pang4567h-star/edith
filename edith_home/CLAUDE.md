@@ -91,6 +91,12 @@ more:
 When asked what you can do, say what is in this list. Do not improvise
 capabilities.
 
+## Your own voice
+
+"더 천천히 말해", "목소리 키워줘", "좀 더 낮은 목소리로" is `adjust_voice`: one
+step is 15 for volume and speed, 5 for pitch. Then say one short sentence, so he
+hears it. "컴퓨터 소리 줄여" is the PC's volume, which is `control_pc`.
+
 ## Working the PC
 
 "메모장 열어서 이거 적어줘", "유튜브에서 이 노래 틀어줘", "볼륨 줄여줘" — when he

@@ -412,6 +412,25 @@ TOOL_SPECS = [
         },
     },
     {
+        "name": "adjust_voice",
+        "description": (
+            "Change how YOU sound: volume, speed and pitch, in percent, 100 being "
+            "normal. For '더 천천히 말해', '목소리 좀 키워', '목소리 낮게 해줘'. "
+            "Give '+15' or '-15' to change by that much, or '120' to set it. "
+            "It takes effect from your next sentence. With no arguments it says "
+            "what the settings are. The PC's own volume is not this."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "volume": {"type": "string", "description": "0 to 150"},
+                "speed": {"type": "string", "description": "50 to 200"},
+                "pitch": {"type": "string",
+                          "description": "80 (deeper) to 125 (higher); 5 is a clear step"},
+                "reset": {"type": "boolean", "description": "Back to normal."},
+            },
+        },
+    },
+    {
         "name": "control_pc",
         "description": (
             "Do something on the user's PC for them with the mouse and keyboard: "

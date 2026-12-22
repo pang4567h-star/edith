@@ -100,6 +100,28 @@ function buildPanelHTML(): string {
           </p>
         </section>
 
+        <!-- Voice -->
+        <section class="settings-section" id="section-voice">
+          <h3>목소리</h3>
+          <div class="settings-field voice-slider">
+            <label for="voice-volume">크기 <output id="voice-volume-value"></output></label>
+            <input type="range" id="voice-volume" min="0" max="150" step="5" />
+          </div>
+          <div class="settings-field voice-slider">
+            <label for="voice-speed">빠르기 <output id="voice-speed-value"></output></label>
+            <input type="range" id="voice-speed" min="50" max="200" step="5" />
+          </div>
+          <div class="settings-field voice-slider">
+            <label for="voice-pitch">높낮이 <output id="voice-pitch-value"></output></label>
+            <input type="range" id="voice-pitch" min="80" max="125" step="1" />
+          </div>
+          <div class="settings-actions">
+            <button class="settings-btn" id="btn-voice-reset">처음으로</button>
+            <button class="settings-btn primary" id="btn-voice-preview">들어 보기</button>
+          </div>
+          <p class="settings-hint" id="voice-error" hidden>저장하지 못했어요. 이디스 서버가 켜져 있는지 확인해 주세요.</p>
+        </section>
+
         <!-- Connection Status -->
         <section class="settings-section" id="section-status">
           <h3>Connection Status</h3>
@@ -229,7 +251,53 @@ async function loadPreferences() {
   }
 }
 
+const VOICE_NAMES = ["volume", "speed", "pitch"] as const;
+type VoiceSettings = Record<(typeof VOICE_NAMES)[number], number>;
+
+/** Also called when the voice is changed by asking for it out loud. */
+export function showVoiceSettings(v: VoiceSettings) {
+  for (const name of VOICE_NAMES) {
+    const input = document.getElementById(`voice-${name}`) as HTMLInputElement | null;
+    if (!input) return;                       // panel never opened
+    input.value = String(v[name]);
+    document.getElementById(`voice-${name}-value`)!.textContent = `${v[name]}%`;
+  }
+}
+
+async function voiceRequest(path: string, body?: unknown) {
+  const failed = document.getElementById("voice-error")!;
+  try {
+    const res = await fetch(`/api/voice-settings${path}`, body === undefined ? undefined : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const answer = await res.json();
+    if (path === "") showVoiceSettings(answer);
+    failed.hidden = true;
+  } catch (e) {
+    console.error("[settings] voice:", e);
+    failed.hidden = false;
+  }
+}
+
+function wireVoice() {
+  for (const name of VOICE_NAMES) {
+    const input = document.getElementById(`voice-${name}`) as HTMLInputElement;
+    input.addEventListener("input", () => {
+      document.getElementById(`voice-${name}-value`)!.textContent = `${input.value}%`;
+    });
+    input.addEventListener("change", () => voiceRequest("", { [name]: Number(input.value) }));
+  }
+  document.getElementById("btn-voice-reset")!.addEventListener("click", () =>
+    voiceRequest("", { volume: 100, speed: 100, pitch: 100 }));
+  document.getElementById("btn-voice-preview")!.addEventListener("click", () =>
+    voiceRequest("/preview", {}));
+}
+
 function wireEvents() {
+  wireVoice();
   // Close
   document.getElementById("settings-close")?.addEventListener("click", closeSettings);
   document.getElementById("settings-backdrop")?.addEventListener("click", closeSettings);
@@ -328,7 +396,7 @@ async function advanceSetup() {
     if (nav) nav.style.display = "none";
 
     // Show all sections
-    ["section-api-keys", "section-status", "section-preferences", "section-sysinfo"].forEach((id) => {
+    ["section-api-keys", "section-voice", "section-status", "section-preferences", "section-sysinfo"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.style.display = "";
     });
@@ -362,6 +430,7 @@ export async function openSettings() {
   // Load data
   const status = await loadStatus();
   await loadPreferences();
+  await voiceRequest("");
 
   // Check for first-time setup
   if (status && !status.env_keys_set.fish_audio) {

@@ -97,6 +97,8 @@ arbitrary LLM and file content, so everything goes through
   forwards `tools/call` to `POST /internal/tool`
 - `speech.py` — Sentence splitting and the scheduler that owns every
   utterance EDITH speaks
+- `voice_settings.py` — Volume, speed and pitch (`<data>/voice.json`), set from
+  the settings panel or by voice (`adjust_voice`), applied from the next sentence
 - `tts.py` — Fish Audio synthesis, one request per sentence chunk
 - `frontend/src/orb.ts` — Three.js particle orb visualization
 - `frontend/src/voice.ts` — Web Speech API + audio playback

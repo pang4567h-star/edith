@@ -10,7 +10,7 @@ import { createHud } from "./hud";
 import { createVoiceInput, createAudioPlayer, createMicMonitor, type VoiceInput } from "./voice";
 import { createLocalVoiceInput } from "./localvoice";
 import { createSocket } from "./ws";
-import { openSettings, checkFirstTimeSetup } from "./settings";
+import { openSettings, checkFirstTimeSetup, showVoiceSettings } from "./settings";
 import "./style.css";
 
 // ---------------------------------------------------------------------------
@@ -452,6 +452,10 @@ socket.onMessage((msg) => {
   } else if (type === "stop") {
     audioPlayer.stop();
     transition(isMuted ? "idle" : "listening");
+  } else if (type === "voice_settings") {
+    const v = { volume: Number(msg.volume), speed: Number(msg.speed), pitch: Number(msg.pitch) };
+    audioPlayer.setVoice(v.volume, v.pitch);
+    showVoiceSettings(v);
   } else if (type === "drop_queued") {
     audioPlayer.dropQueued();
   } else if (type === "status") {

@@ -125,6 +125,7 @@ KNOWN_TEMPLATE_HASHES = frozenset({
     "7cf1b37dda3ff10c43836851425ae44b57b7a7ca50d07b52992a44b2730299ae",  # learning: lessons scored against runs without them
     "24ac07f0f19d51c3732c41bbdeaeae84b868137b53e0a514ce9feb017b486f3f",  # renamed EDITH: Korean, calm, no "sir"
     "4cac3890f36f825ebaada0fc992aea40ae66219747a1647185d316dd3384840b",  # working the PC
+    "6e49d0242113b65ba0665d552939282af2ec108948747bb0660d298ab53780a6",  # adjusting his own voice
 })
 
 # The same list, for the connections file. APPEND the new hash whenever

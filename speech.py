@@ -419,6 +419,7 @@ class SpeechScheduler:
         self._batch: list[Utterance] = []
         self._unread: list[str] = []
         self._recent: list[_Spoken] = []
+        self.playback_rate = 1.0     # how fast the page plays a chunk: its pitch setting
         self._last_spoken: Optional[Utterance] = None   # for "say that again"
         self._last_user_speech: Optional[float] = None
         self._last_batch_flush = self._clock() - batch_interval   # the first flush needs no wait
@@ -1200,7 +1201,7 @@ class SpeechScheduler:
                 # Sequential playback: this chunk cannot end before the one
                 # before it could, plus its own length.
                 previous = u.chunks[idx - 1].earliest_ack if idx > 0 else 0.0
-                chunk.earliest_ack = max(previous, now) + ack_floor_seconds(chunk.audio)
+                chunk.earliest_ack = max(previous, now) + ack_floor_seconds(chunk.audio) / self.playback_rate
                 u.sent = idx
                 if u.first_sent_at is None:
                     u.first_sent_at = now

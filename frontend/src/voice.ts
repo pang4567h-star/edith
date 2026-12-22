@@ -478,6 +478,9 @@ export interface AudioPlayer {
   enqueue(base64: string, utt: number, idx: number): Promise<void>;
   onNeedsGesture(cb: () => void): void;
   stop(): void;
+  /** Percent, 100 being normal. Pitch also speeds the audio up; the server
+   * synthesises it that much slower to make up for it. */
+  setVoice(volume: number, pitch: number): void;
   dropQueued(): void;
   getAnalyser(): AnalyserNode;
   onPlayed(cb: (utt: number, idx: number) => void): void;
@@ -496,7 +499,11 @@ export function createAudioPlayer(): AudioPlayer {
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = 256;
   analyser.smoothingTimeConstant = 0.8;
-  analyser.connect(audioCtx.destination);
+  // After the analyser, so the ring moves the same however quiet he is.
+  const volumeGain = audioCtx.createGain();
+  analyser.connect(volumeGain);
+  volumeGain.connect(audioCtx.destination);
+  let pitchRate = 1;
 
   const queue: QueuedChunk[] = [];
   let isPlaying = false;
@@ -548,6 +555,7 @@ export function createAudioPlayer(): AudioPlayer {
     isPlaying = true;
     const source = audioCtx.createBufferSource();
     source.buffer = head.buffer;
+    source.playbackRate.value = pitchRate;
     source.connect(analyser);
     currentSource = source;
     source.onended = () => {
@@ -591,6 +599,11 @@ export function createAudioPlayer(): AudioPlayer {
         }
       }
       isPlaying = false;
+    },
+
+    setVoice(volume, pitch) {
+      volumeGain.gain.value = volume / 100;
+      pitchRate = pitch / 100;
     },
 
     dropQueued() {

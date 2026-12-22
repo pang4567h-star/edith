@@ -25,7 +25,7 @@ const PALETTES: Record<OrbState, Palette> = {
   compacting: { main: "120, 140, 220", glow: "90, 100, 200",  dim: "50, 60, 120",  speed: 0.2 },
 };
 
-export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
+export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullName = "EVEN DEAD, I'M THE HERO"): Hud {
   const ctx = canvas.getContext("2d")!;
   let destroyed = false;
   let state: OrbState = "idle";
@@ -37,6 +37,18 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
   let overlay = false;
   let scale = 1;
   let lastDraw = 0;
+
+  // Letter-spaced by hand: canvas letterSpacing is not everywhere yet.
+  function spaced(text: string, cx: number, y: number, gap: number,
+                  colour?: (i: number) => string) {
+    const widths = [...text].map((c) => ctx.measureText(c).width);
+    let x = cx - (widths.reduce((s, w) => s + w, 0) + gap * (text.length - 1)) / 2;
+    [...text].forEach((c, i) => {
+      if (colour) ctx.fillStyle = colour(i);
+      ctx.fillText(c, x + widths[i] / 2, y);
+      x += widths[i] + gap;
+    });
+  }
 
   // Smoothed values so state changes glide instead of snapping.
   let rot = 0;
@@ -222,14 +234,22 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
     ctx.shadowColor = rgba(pal.glow, 1);
     ctx.shadowBlur = 18 + energy * 20;
     ctx.fillStyle = rgba(pal.main, 0.95);
-    // Letter-spaced by hand: canvas letterSpacing is not everywhere yet.
-    const letters = label.split("");
-    const gap = R * 0.035;
-    const widths = letters.map((c) => ctx.measureText(c).width);
-    const total = widths.reduce((s, w) => s + w, 0) + gap * (letters.length - 1);
-    let x = cx - total / 2;
-    letters.forEach((c, i) => { ctx.fillText(c, x + widths[i] / 2, cy); x += widths[i] + gap; });
+    spaced(label, cx, cy, R * 0.014);
     ctx.restore();
+
+    // What the letters stand for, right under them: full screen only, it
+    // would be unreadable in the overlay. The five initials are the bright ones.
+    if (!overlay) {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `600 ${Math.round(R * 0.048)}px 'Segoe UI', sans-serif`;
+      ctx.shadowColor = rgba(pal.glow, 0.8);
+      ctx.shadowBlur = 10;
+      spaced(fullName, cx, cy + R * 0.13, R * 0.003, (i) =>
+        rgba(pal.main, i === 0 || fullName[i - 1] === " " ? 1 : 0.7));
+      ctx.restore();
+    }
 
     // 8. Waveform strip under the rings.
     history.copyWithin(0, 1);

@@ -354,6 +354,12 @@ html, body {
   justify-content: flex-end;
 }
 
+.voice-slider label { display: flex; justify-content: space-between; }
+.voice-slider output { color: rgba(0, 212, 255, 0.7); }
+.voice-slider input { width: 100%; accent-color: #00d4ff; }
+#section-voice .settings-actions { gap: 8px; }
+#voice-error { color: rgb(255, 130, 130); }
+
 /* Status dots */
 .status-dot {
   display: inline-block;
