@@ -143,6 +143,10 @@ arbitrary LLM and file content, so everything goes through
 - `screen.py` — Seeing the Mac itself: the window list (`osascript`) and one
   downscaled `screencapture` the brain sees as an MCP image block. Captured
   only on a turn the user drove, never persisted, never on a timer
+- `pc_control.py` / `pc_mcp.py` — Doing things on the user's PC (Windows): the
+  `control_pc` tool starts a run (origin `pc`) whose only tools are these, no
+  shell or files. Refused during a full-screen game; the user moving the mouse
+  or saying "멈춰" stops it
 - `repo_read.py` — Cheap, model-free reading of a repository (no `claude`
   subprocess)
 - `project_maker.py` — Creates a new project directory from a spoken name,

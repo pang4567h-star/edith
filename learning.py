@@ -336,6 +336,9 @@ class LearningEngine:
     # neither may wait on SQLite or a model.
 
     def on_run_message(self, message: dict) -> None:
+        # What a PC task did is what was on the user's screen: not kept.
+        if (message.get("run") or {}).get("origin") == "pc":
+            return
         if message.get("type") == "run_finished" and self._queue is not None:
             self._enqueue(("run", message.get("run") or {}))
 

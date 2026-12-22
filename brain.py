@@ -62,6 +62,7 @@ ALLOWED_TOOLS = [
     "mcp__edith__look_at_page",
     "mcp__edith__what_is_on_screen",
     "mcp__edith__look_at_screen",
+    "mcp__edith__control_pc",
     "mcp__edith__github_repo",
     "mcp__edith__usage_status",
     "mcp__edith__connections",

@@ -12,6 +12,7 @@ exists to eliminate.
 """
 
 import asyncio
+import json
 import logging
 import math
 import os
@@ -267,7 +268,8 @@ class RunExecutor:
                              project_path: str,
                              resume_from: str | None = None,
                              timeout_sec: float = 0,
-                             model: str | None = None) -> str:
+                             model: str | None = None,
+                             extra_args: list[str] | None = None) -> str:
         """Drive a run row that was created by the caller.
 
         This is the body previously inlined in spawn(); the done-callback
@@ -291,7 +293,7 @@ class RunExecutor:
             await asyncio.to_thread(self._store.update_run, run_id,
                                     requested_model=resolved_model)
             coro = self._drive(run_id, prompt, project_path, resume_from,
-                               bound, resolved_model)
+                               bound, resolved_model, extra_args)
             task = asyncio.create_task(coro)
             coro = None                     # the task owns it now
         except BaseException as e:
@@ -322,12 +324,17 @@ class RunExecutor:
 
     async def spawn(self, prompt: str, project_name: str, project_path: str,
                     origin: str, resume_from: str | None = None,
-                    timeout_sec: float = 0, model: str | None = None) -> str:
+                    timeout_sec: float = 0, model: str | None = None,
+                    extra_args: list[str] | None = None) -> str:
+        """`extra_args` go on the end of the CLI's command line: how a PC task
+        is given its own tools and nothing else. Never built from anything a
+        model or a request wrote."""
         run_id = await asyncio.to_thread(
             self._store.create_run, prompt, project_name, project_path,
             origin, resume_from)
         return await self.start_existing(run_id, prompt, project_path,
-                                         resume_from, timeout_sec, model)
+                                         resume_from, timeout_sec, model,
+                                         extra_args)
 
     async def cancel(self, run_id: str) -> bool:
         """Cancel a run, queued or running.
@@ -439,7 +446,8 @@ class RunExecutor:
     # -- internals --------------------------------------------------------
 
     def _command(self, run_id: str, resume_from: str | None,
-                model: str | None = None) -> list[str]:
+                model: str | None = None,
+                extra_args: list[str] | None = None) -> list[str]:
         base = claude_env.split_command(self._claude_path)
         cmd = base + ["-p", "--output-format", "stream-json", "--verbose",
                       "--session-id", run_id]
@@ -455,7 +463,7 @@ class RunExecutor:
             # Matches the five existing call sites. Without this a run blocks on
             # a permission prompt it has no TTY to answer, and hangs forever.
             cmd.append("--dangerously-skip-permissions")
-        return cmd
+        return cmd + list(extra_args or [])
 
     async def _publish_run_updated(self, run_id: str) -> None:
         """Announce a field change on a still-running run.
@@ -559,7 +567,8 @@ class RunExecutor:
 
     async def _drive(self, run_id: str, prompt: str, project_path: str,
                      resume_from: str | None, timeout_sec: float,
-                     model: str | None = None) -> None:
+                     model: str | None = None,
+                     extra_args: list[str] | None = None) -> None:
         proc = None
         slot_held = False
         stderr_task = None
@@ -575,7 +584,7 @@ class RunExecutor:
 
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    *self._command(run_id, resume_from, model),
+                    *self._command(run_id, resume_from, model, extra_args),
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
@@ -862,6 +871,10 @@ class RunExecutor:
                 event = stream_parser.parse_line(line)
                 if event is None:
                     continue
+
+                if stream_parser.drop_images(event):
+                    # A picture of the user's screen is never written down.
+                    line = json.dumps(event, ensure_ascii=False)
 
                 kind = stream_parser.event_kind(event)
                 # Capped, not stored verbatim: STREAM_LINE_LIMIT is 64 MiB

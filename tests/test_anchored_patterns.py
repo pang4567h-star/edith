@@ -272,6 +272,7 @@ SAMPLES = {
     "_CONSOLE_RE": "console:0x8b05bc",
     "SKILL_NAME_RE": "parse_dates",
     "_SHUTDOWN_RE": "edithshutdown",
+    "_PC_STOP_RE": "stop",
 }
 
 ALPHABET = ("abcdefghijklmnopqrstuvwxyz0123456789"

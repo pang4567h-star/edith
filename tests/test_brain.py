@@ -66,6 +66,7 @@ def test_command_has_exact_flags(tmp_path, monkeypatch):
         "mcp__edith__open_in_browser,mcp__edith__open_in_terminal,"
         "mcp__edith__read_page,mcp__edith__look_at_page,"
         "mcp__edith__what_is_on_screen,mcp__edith__look_at_screen,"
+        "mcp__edith__control_pc,"
         "mcp__edith__github_repo,"
         "mcp__edith__usage_status,mcp__edith__connections,"
         "mcp__edith__enable_session_inbox,"

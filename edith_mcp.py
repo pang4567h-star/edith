@@ -412,6 +412,31 @@ TOOL_SPECS = [
         },
     },
     {
+        "name": "control_pc",
+        "description": (
+            "Do something on the user's PC for them with the mouse and keyboard: "
+            "open a program, click through it, type, search, change a setting. "
+            "For anything they tell you to do on the computer that no other tool "
+            "does. It works on its own in the background, looking at the screen "
+            "as it goes, and the result is spoken when it is done, so say briefly "
+            "that you are on it and end your turn. It cannot see this "
+            "conversation: put everything it needs in `task`, including exact "
+            "text to type. It stops and asks before sending, buying, deleting or "
+            "installing anything; when the user answers, call this again with "
+            "`resume` true and the answer as `task`. To stop it, cancel_run."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task": {"type": "string",
+                         "description": "What to do, complete, in the user's words."},
+                "resume": {"type": "boolean",
+                           "description": ("Carry on the last PC task: an answer to "
+                                           "what it asked, or a follow-up to it.")},
+            },
+            "required": ["task"],
+        },
+    },
+    {
         "name": "github_repo",
         "description": (
             "A repository on GitHub: what it is, its licence, its description "
@@ -820,6 +845,8 @@ TOOL_SPECS = [
 # ported: there it attaches to the session's own console (dialog_windows.py).
 # TOOL_SPECS stays the whole set: it is what every handler is checked against.
 UNAVAILABLE_ON_WINDOWS: set[str] = set()
+# And the other way round: pc_control.py is written against user32.
+WINDOWS_ONLY = {"control_pc"}
 
 # answer_dialog's description, as true on Windows: the key goes into the
 # session's console rather than to Terminal.app, and no window comes forward.
@@ -847,7 +874,7 @@ def offered_tool_specs() -> list[dict]:
     if sys.platform == "win32":
         return [_for_windows(t) for t in TOOL_SPECS
                 if t["name"] not in UNAVAILABLE_ON_WINDOWS]
-    return TOOL_SPECS
+    return [t for t in TOOL_SPECS if t["name"] not in WINDOWS_ONLY]
 
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}

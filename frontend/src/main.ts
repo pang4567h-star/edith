@@ -166,7 +166,9 @@ if (shell) {
     interactive = on;
     shell.setInteractive(on);
   });
-  shell.onMode((mode) => {
+  let mode = "";
+  shell.onMode((m) => {
+    mode = m;
     interactive = false;
     document.documentElement.classList.toggle("overlay", mode === "overlay");
     orb.setOverlay(mode === "overlay");
@@ -181,12 +183,24 @@ if (shell) {
 
   // A game on the main monitor sends EDITH to the second one. Two readings
   // must agree, so a splash screen or an alt-tab flicker moves nothing.
+  // A PC task needs to see and reach what is under EDITH, so the full screen
+  // steps aside for it and comes back afterwards.
+  let steppedAside = false;
+  const makeRoom = (busy: boolean) => {
+    if (busy && mode === "full") { steppedAside = true; shell.toggleMode(); }
+    else if (!busy && steppedAside) {
+      steppedAside = false;
+      if (mode === "overlay") shell.toggleMode();
+    }
+  };
   let last = false, told = false;
   const pollGame = async () => {
     try {
       const r = await fetch("/api/game");
       if (r.ok) {
-        const now = Boolean((await r.json()).gaming);
+        const state = await r.json();
+        const now = Boolean(state.gaming);
+        makeRoom(Boolean(state.pc_task));
         if (now === last && now !== told) { told = now; shell.setGaming(now); }
         last = now;
       }

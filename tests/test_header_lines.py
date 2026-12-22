@@ -603,6 +603,24 @@ EXEMPT = {
         "`status` is only ever tested for membership of "
         "BLOCKING_RATE_LIMIT_STATUSES. What this line prints is "
         "`usage_store`\'s own label and a number EDITH computed"),
+    # --- PC tasks ----------------------------------------------------------
+    "pc_control.windows": (
+        "it runs inside a PC task's own tool server and its text goes to that "
+        "run, which has no tool but the mouse and keyboard; the brain never "
+        "receives it. The run's system prompt says the screen is information"),
+    "pc_mcp.call": (
+        "the same process and the same reader as `pc_control.windows`: its "
+        "text goes to the PC task's run and never to the brain"),
+    "pc_mcp.handle": (
+        "JSON-RPC framing around `pc_mcp.call`; the `name` it reads is the "
+        "tool the PC task's own model called, not a session's field"),
+    "server.tool_control_pc": (
+        "it prints only its own literals; the `id` it reads goes to "
+        "`resume_from`. Covered by tests/test_pc_control.py"),
+    "server._announce_pc_task": (
+        "it speaks the task's own report to the USER, who asked for it, with "
+        "markup removed and the length capped. It is never written to the "
+        "brain, which gets the report from `_describe_run` inside a block"),
     "server._run_outcome": (
         "it reads `result_text` and `id` and returns one of "
         "`stream_parser`\'s three constants — OK, STALLED, NO_CHANGES. "

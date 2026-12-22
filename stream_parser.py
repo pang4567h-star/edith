@@ -279,3 +279,21 @@ def cap_payload(line: str, event: dict) -> str:
         "edith_original_chars": len(line),
         "edith_preview": line[:PAYLOAD_STRING_MAX],
     })
+
+
+def drop_images(node) -> bool:
+    """Blank the data of every image block in an event, in place. True when
+    there was one.
+
+    Both shapes: MCP's `{"data", "mimeType"}` and the API's `{"data",
+    "media_type"}`.
+    """
+    if isinstance(node, dict):
+        found = isinstance(node.get("data"), str) and bool(
+            node.get("mimeType") or node.get("media_type"))
+        if found:
+            node["data"] = ""
+        return any([found, *(drop_images(v) for v in node.values())])
+    if isinstance(node, list):
+        return any([drop_images(v) for v in node])
+    return False

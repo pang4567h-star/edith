@@ -81,7 +81,15 @@ SITES = _system_prompt_sites()
 # generation, so every non-literal in it is driven below.
 DRIVEN_SITES = {
     "brain.command": "brain.Brain.launch_prompt",
+    # A constant. test_a_pc_tasks_system_prompt_is_the_constant holds it to that.
+    "server._pc_run_args": "server.PC_SYSTEM_PROMPT",
 }
+
+
+def test_a_pc_tasks_system_prompt_is_the_constant():
+    import server
+    args = server._pc_run_args()
+    assert args[args.index("--system-prompt") + 1] is server.PC_SYSTEM_PROMPT
 
 
 def test_there_is_at_least_one_site_to_check():

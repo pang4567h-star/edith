@@ -41,4 +41,7 @@ def test_a_game_stays_on_while_the_user_clicks_elsewhere_and_ends_with_its_windo
 def test_endpoint(monkeypatch):
     import server
     monkeypatch.setattr(game_watch, "gaming", lambda: True)
-    assert asyncio.run(server.game_state()) == {"gaming": True}
+    monkeypatch.setattr(server, "_active_pc_run", lambda: None)
+    assert asyncio.run(server.game_state()) == {"gaming": True, "pc_task": False}
+    monkeypatch.setattr(server, "_active_pc_run", lambda: {"id": "x"})
+    assert asyncio.run(server.game_state())["pc_task"] is True
