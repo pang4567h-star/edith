@@ -817,7 +817,7 @@ def test_a_file_the_repository_named_is_not_spoken_raw(server, monkeypatch, tmp_
     assert MARKER in out, "the real name still reaches the brain, inside the block"
     # and an ordinary file is still named
     out = _run(server.tool_open_in_editor({"project": "chitauri", "path": "main.py"}))
-    assert out == "Opened main.py in Cursor, sir."
+    assert out == "Opened main.py in Cursor."
 
 
 def test_several_runs_are_named_inside_a_block_not_in_the_sentence(server):
