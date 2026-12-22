@@ -11,6 +11,8 @@ import type { Orb, OrbState } from "./orb";
 
 export interface Hud extends Orb {
   setMicLevel(level: number): void;
+  /** Transparent and small, for the desktop overlay. */
+  setOverlay(on: boolean): void;
 }
 
 interface Palette { main: string; glow: string; dim: string; speed: number; }
@@ -32,6 +34,9 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
   let wave = new Uint8Array(0);
   let micLevel = 0;
   let W = 0, H = 0, dpr = 1;
+  let overlay = false;
+  let scale = 1;
+  let lastDraw = 0;
 
   // Smoothed values so state changes glide instead of snapping.
   let rot = 0;
@@ -42,7 +47,8 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
+    // The canvas's own box: the whole window normally, a corner of it in overlay.
+    W = canvas.clientWidth; H = canvas.clientHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -93,7 +99,29 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
 
     ctx.clearRect(0, 0, W, H);
 
-    // Background: deep teal vignette + faint grid.
+    // Overlay: small while waiting, full size while there is something to say.
+    const busy = state === "thinking" || state === "speaking";
+    scale += ((overlay && !busy ? 0.6 : 1) - scale) * 0.12;
+    const cx = W / 2, cy = H * 0.46;
+    const R = Math.min(W, H) * 0.27 * scale;
+
+    if (overlay) drawHalo(cx, cy, R * 1.7);
+    else drawBackdrop();
+    drawRings(t, cx, cy, R);
+  }
+
+  // A soft dark disc, so the glow still reads over a white document.
+  function drawHalo(cx: number, cy: number, r: number) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, "rgba(2, 10, 16, 0.88)");
+    g.addColorStop(0.75, "rgba(2, 10, 16, 0.72)");
+    g.addColorStop(1, "rgba(2, 10, 16, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+
+  // Deep teal vignette + faint grid.
+  function drawBackdrop() {
     const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
     bg.addColorStop(0, "#06161c");
     bg.addColorStop(1, "#020507");
@@ -106,10 +134,9 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
     for (let x = (W / 2) % step; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
     for (let y = (H / 2) % step; y < H; y += step) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
     ctx.stroke();
+  }
 
-    const cx = W / 2, cy = H * 0.46;
-    const R = Math.min(W, H) * 0.27;
-
+  function drawRings(t: number, cx: number, cy: number, R: number) {
     ctx.save();
     ctx.shadowColor = rgba(pal.glow, 0.8);
     ctx.shadowBlur = 12;
@@ -237,8 +264,12 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
 
   function frame(ms: number) {
     if (destroyed) return;
-    draw(ms / 1000);
     requestAnimationFrame(frame);
+    // Always on screen, so the overlay idles at ~20 fps instead of 60+.
+    const quiet = state !== "thinking" && state !== "speaking";
+    if (overlay && quiet && ms - lastDraw < 48) return;
+    lastDraw = ms;
+    draw(ms / 1000);
   }
 
   resize();
@@ -249,6 +280,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "EDITH"): Hud {
     setState(s: OrbState) { state = s; },
     setAnalyser(a: AnalyserNode | null) { analyser = a; },
     setMicLevel(level: number) { micLevel = level; },
+    setOverlay(on: boolean) { overlay = on; scale = on ? 0.6 : 1; resize(); },
     destroy() {
       destroyed = true;
       window.removeEventListener("resize", resize);

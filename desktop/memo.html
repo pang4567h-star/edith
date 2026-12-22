@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
+    <title>EDITH 메모</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #061219; overflow: hidden; }
+      body { box-sizing: border-box; border: 1px solid rgba(80, 200, 255, 0.35); }
+      header {
+        height: 34px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 12px;
+        color: rgba(140, 230, 255, 0.9); font: 12px 'Malgun Gothic', 'Segoe UI', sans-serif;
+        letter-spacing: 2px; -webkit-app-region: drag; user-select: none;
+      }
+      header span { flex: 1; }
+      button {
+        -webkit-app-region: no-drag; border: 0; background: none; color: inherit;
+        width: 30px; height: 26px; font-size: 14px; cursor: pointer;
+      }
+      button:hover { background: rgba(80, 200, 255, 0.18); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span>iCloud 메모</span>
+      <button id="home" title="메모 다시 열기">⟳</button>
+      <button id="hide" title="메모 숨기기 (Ctrl+Alt+M)">✕</button>
+    </header>
+    <script src="memo-bar.js"></script>
+  </body>
+</html>

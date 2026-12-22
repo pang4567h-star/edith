@@ -587,3 +587,90 @@ html, body {
 /* game-mode power button: warm, so it is not mistaken for the mic */
 #controls #btn-power { color: rgba(255, 170, 90, 0.6); border-color: rgba(255, 170, 90, 0.25); }
 #controls #btn-power:hover { color: rgb(255, 190, 120); border-color: rgba(255, 170, 90, 0.7); background: rgba(255, 150, 60, 0.12); }
+
+/* ── CPU / RAM gauges ─────────────────────────────────────────────────── */
+#hud-left {
+  position: fixed;
+  left: 36px;
+  top: 46%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 10;
+  pointer-events: none;
+}
+#hud-load, #hud-weather {
+  position: static;
+  width: 230px;
+  padding: 14px 16px;
+  border: 1px solid rgba(80, 200, 255, 0.25);
+  background: linear-gradient(135deg, rgba(10, 40, 55, 0.55), rgba(5, 15, 22, 0.35));
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+#hud-load[hidden], #hud-weather[hidden] { display: none; }
+#hud-weather { font-family: 'Consolas', 'Malgun Gothic', monospace; }
+.wx-now { display: flex; align-items: baseline; gap: 12px; margin: 8px 0; }
+.wx-now b { font-size: 32px; font-weight: 400; }
+.wx-now span { font-size: 14px; }
+.gauges { display: flex; justify-content: space-between; margin: 10px 0; }
+.gauge {
+  --tone: 100, 220, 255;
+  position: relative;
+  width: 90px;
+  text-align: center;
+  color: rgb(var(--tone));
+}
+.gauge[data-level="warm"] { --tone: 255, 196, 92; }
+.gauge[data-level="high"] { --tone: 255, 110, 110; }
+.gauge svg { display: block; width: 90px; height: 90px; transform: rotate(135deg); }
+.gauge circle { fill: none; stroke-width: 7; }
+/* three quarters of a circle, like a dial */
+.gauge-track { stroke: rgba(80, 200, 255, 0.15); stroke-dasharray: 75 100; }
+.gauge-fill {
+  stroke: rgb(var(--tone));
+  stroke-dasharray: calc(var(--pct, 0) * 0.75) 100;
+  transition: stroke-dasharray 0.6s ease, stroke 0.6s ease;
+}
+.gauge b { position: absolute; left: 0; right: 0; top: 35px; font-size: 19px; font-weight: 500; }
+.gauge span { display: block; margin-top: -10px; opacity: 0.7; }
+
+/* ── desktop overlay ──────────────────────────────────────────────────── */
+/* A 320x420 window (desktop/main.js): captions on top, the ring under them,
+   buttons in a row at the bottom. It floats over other programs, so text
+   brings its own dark backing. */
+html.overlay, html.overlay body { background: transparent; }
+html.overlay #orb-canvas { top: auto; bottom: 36px; left: 30px; width: 260px; height: 260px; }
+html.overlay #hud-clock,
+html.overlay #hud-system,
+html.overlay #hud-left,
+html.overlay #status-text { display: none; }
+html.overlay #hud-caption {
+  width: 312px;
+  bottom: 282px;
+  max-height: 134px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;      /* a long answer loses its oldest lines */
+  overflow: hidden;
+}
+html.overlay #hud-caption > div {
+  width: fit-content;
+  margin: 3px auto;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(4, 14, 20, 0.86);
+  flex-shrink: 0;
+}
+html.overlay #hud-caption > div:empty { display: none; }
+html.overlay #hud-cap-user { font-size: 12px; }
+html.overlay #hud-cap-edith { font-size: 14px; }
+html.overlay #error-text { top: 4px; width: max-content; max-width: 300px; padding: 4px 10px; border-radius: 8px; background: rgba(20, 6, 8, 0.86); }
+html.overlay #controls { top: auto; right: auto; bottom: 4px; left: 50%; transform: translateX(-50%); gap: 6px; opacity: 0.55; transition: opacity 0.2s; }
+html.overlay #controls:hover { opacity: 1; }
+html.overlay #controls button { width: 30px; height: 30px; background: rgba(4, 16, 24, 0.86); color: rgba(120, 215, 255, 0.85); }
+html.overlay #menu-dropdown { top: auto; right: 24px; bottom: 40px; }
+html.overlay #hush { bottom: 44px; padding: 6px 16px; font-size: 11px; background: rgba(10, 22, 32, 0.92); }
+#controls button[hidden] { display: none; }

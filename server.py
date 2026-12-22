@@ -95,6 +95,7 @@ from run_executor import RunExecutor
 import data_paths
 import dialog
 import edith_memory
+import game_watch
 import learning
 import learning_store
 import notifier
@@ -2006,6 +2007,94 @@ app.add_middleware(web_auth.OriginGuard)
 @app.get("/api/health")
 async def health():
     return {"status": "online", "name": "EDITH", "version": "0.1.0"}
+
+
+@app.get("/api/system")
+async def system_load():
+    """CPU and memory use for the HUD gauges, polled every two seconds.
+
+    `cpu_percent(None)` never blocks: it measures since the previous call. The
+    very first call has nothing to compare with and answers 0.0. psutil is a
+    Windows-only dependency here, so elsewhere the gauges are told there is
+    nothing to show rather than being shown a zero.
+    """
+    try:
+        import psutil
+    except ImportError:
+        return {"available": False}
+    mem = psutil.virtual_memory()
+    return {
+        "available": True,
+        "cpu": psutil.cpu_percent(None),
+        "ram": mem.percent,
+        "ram_used": mem.total - mem.available,
+        "ram_total": mem.total,
+    }
+
+
+@app.get("/api/game")
+async def game_state():
+    """Whether a game fills the main monitor; the desktop overlay asks this."""
+    return {"gaming": game_watch.gaming()}
+
+
+_WMO_KO = {
+    0: "맑음", 1: "대체로 맑음", 2: "구름 조금", 3: "흐림", 45: "안개", 48: "서리 안개",
+    51: "약한 이슬비", 53: "이슬비", 55: "강한 이슬비", 56: "어는 이슬비", 57: "어는 이슬비",
+    61: "약한 비", 63: "비", 65: "강한 비", 66: "어는 비", 67: "어는 비",
+    71: "약한 눈", 73: "눈", 75: "강한 눈", 77: "싸락눈",
+    80: "약한 소나기", 81: "소나기", 82: "강한 소나기", 85: "소낙눈", 86: "강한 소낙눈",
+    95: "뇌우", 96: "우박 뇌우", 99: "우박 뇌우",
+}
+_WEATHER_TODAY_TTL_SECONDS = 60 * 10
+_weather_today: Optional[dict] = None
+_weather_today_at: float = 0.0
+
+
+def _fetch_weather_today() -> dict:
+    """Today's weather for the HUD panel. Sync: run it in a thread."""
+    location = _get_weather_location()
+    if not location:
+        return {"available": False}
+    unit = os.getenv("WEATHER_UNIT", "fahrenheit").strip().lower()
+    if unit not in {"fahrenheit", "celsius"}:
+        unit = "fahrenheit"
+    r = httpx.get("https://api.open-meteo.com/v1/forecast", timeout=5.0, params={
+        "latitude": location["latitude"], "longitude": location["longitude"],
+        "current": "temperature_2m,weather_code",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        "temperature_unit": unit, "timezone": "auto", "forecast_days": 1,
+    })
+    r.raise_for_status()
+    data = r.json()
+    now, day = data["current"], data["daily"]
+    return {
+        "available": True,
+        "label": location["label"],
+        "temp": now["temperature_2m"],
+        "sky": _WMO_KO.get(now["weather_code"], "--"),
+        "high": day["temperature_2m_max"][0],
+        "low": day["temperature_2m_min"][0],
+        "rain": day["precipitation_probability_max"][0],
+        "unit": "°C" if unit == "celsius" else "°F",
+    }
+
+
+@app.get("/api/weather")
+async def weather_today():
+    """Cached for ten minutes. A failed fetch is not cached, and is an honest
+    "not available" rather than an old reading."""
+    global _weather_today, _weather_today_at
+    if _weather_today and time.time() - _weather_today_at < _WEATHER_TODAY_TTL_SECONDS:
+        return _weather_today
+    try:
+        fresh = await asyncio.to_thread(_fetch_weather_today)
+    except Exception as e:
+        log.debug(f"Weather panel fetch failed: {e}")
+        return {"available": False}
+    if fresh["available"]:
+        _weather_today, _weather_today_at = fresh, time.time()
+    return fresh
 
 
 @app.post("/api/tts-test")

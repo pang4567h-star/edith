@@ -120,6 +120,138 @@ fetch("/api/settings/status")
 const canvas = document.getElementById("orb-canvas") as HTMLCanvasElement;
 const orb = createHud(canvas);
 
+// ── desktop shell: overlay mode, memo panel (desktop/preload.js) ──────────
+// Absent in a plain browser, where the page simply stays full-window.
+interface DesktopShell {
+  onMode(cb: (mode: string) => void): void;
+  ready(): void;
+  setGaming(on: boolean): void;
+  dragStart(): void;
+  dragEnd(): void;
+  setInteractive(on: boolean): void;
+  toggleMode(): void;
+  toggleMemo(): void;
+}
+const shell = (window as { edithDesktop?: DesktopShell }).edithDesktop;
+const inOverlay = () => document.documentElement.classList.contains("overlay");
+if (shell) {
+  let interactive = false;
+  // The overlay window lets every click through, except while the pointer is
+  // on something of EDITH's: a button, or the ring itself, which is the handle
+  // she is dragged by. Captions are pointer-events: none, so elementFromPoint
+  // already looks straight past them.
+  const onRing = (e: MouseEvent) => {
+    const b = canvas.getBoundingClientRect();
+    return Math.hypot(e.clientX - (b.left + b.width / 2), e.clientY - (b.top + b.height * 0.46)) < b.width * 0.24;
+  };
+  let dragging = false;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !inOverlay() || !onRing(e)) return;
+    dragging = true;
+    canvas.setPointerCapture(e.pointerId);
+    shell.dragStart();
+  });
+  const drop = () => { if (dragging) { dragging = false; shell.dragEnd(); } };
+  canvas.addEventListener("pointerup", drop);
+  canvas.addEventListener("pointercancel", drop);
+  canvas.addEventListener("lostpointercapture", drop);
+
+  document.addEventListener("mousemove", (e) => {
+    if (dragging) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const on = el === canvas ? onRing(e)
+      : !!el && el !== document.body && el !== document.documentElement;
+    canvas.style.cursor = inOverlay() && on ? "move" : "";
+    if (on === interactive) return;
+    interactive = on;
+    shell.setInteractive(on);
+  });
+  shell.onMode((mode) => {
+    interactive = false;
+    document.documentElement.classList.toggle("overlay", mode === "overlay");
+    orb.setOverlay(mode === "overlay");
+    if (mode !== "overlay") { pollLoad(); pollWeather(); }
+  });
+  for (const [id, act] of [["btn-memo", shell.toggleMemo], ["btn-mode", shell.toggleMode]] as const) {
+    const b = document.getElementById(id) as HTMLButtonElement;
+    b.hidden = false;
+    b.addEventListener("click", (e) => { e.stopPropagation(); act(); });
+  }
+  shell.ready();
+
+  // A game on the main monitor sends EDITH to the second one. Two readings
+  // must agree, so a splash screen or an alt-tab flicker moves nothing.
+  let last = false, told = false;
+  const pollGame = async () => {
+    try {
+      const r = await fetch("/api/game");
+      if (r.ok) {
+        const now = Boolean((await r.json()).gaming);
+        if (now === last && now !== told) { told = now; shell.setGaming(now); }
+        last = now;
+      }
+    } catch { /* server away: stay where we are */ }
+    setTimeout(pollGame, 1500);
+  };
+  pollGame();
+}
+
+// ── CPU / RAM gauges ──────────────────────────────────────────────────────
+const hudLoad = document.getElementById("hud-load")!;
+
+function setGauge(id: string, pct: number) {
+  const box = document.getElementById(`gauge-${id}`)!;
+  const v = Math.max(0, Math.min(100, pct));
+  document.getElementById(`${id}-value`)!.textContent = `${Math.round(v)}%`;
+  box.style.setProperty("--pct", String(v));
+  box.dataset.level = v >= 90 ? "high" : v >= 70 ? "warm" : "ok";
+}
+
+let loadTimer: number | undefined;
+async function pollLoad() {
+  clearTimeout(loadTimer);
+  if (inOverlay()) return;      // not shown there; the mode switch restarts it
+  try {
+    const r = await fetch("/api/system");
+    const d = r.ok ? await r.json() : null;
+    hudLoad.hidden = !d?.available;
+    if (d?.available) {
+      setGauge("cpu", d.cpu);
+      setGauge("ram", d.ram);
+      const gb = (n: number) => (n / 1024 ** 3).toFixed(1);
+      document.getElementById("ram-detail")!.textContent = `${gb(d.ram_used)} / ${gb(d.ram_total)} GB`;
+    }
+  } catch {
+    hudLoad.hidden = true;      // server gone: an old number would be a lie
+  }
+  loadTimer = window.setTimeout(pollLoad, 2000);
+}
+
+// ── today's weather ───────────────────────────────────────────────────────
+const hudWeather = document.getElementById("hud-weather")!;
+let weatherTimer: number | undefined;
+async function pollWeather() {
+  clearTimeout(weatherTimer);
+  if (inOverlay()) return;
+  let ok = false;
+  try {
+    const r = await fetch("/api/weather");
+    const d = r.ok ? await r.json() : null;
+    ok = Boolean(d?.available);
+    if (ok) {
+      const put = (id: string, text: string) => { document.getElementById(id)!.textContent = text; };
+      put("wx-label", d.label);
+      put("wx-temp", `${Math.round(d.temp)}${d.unit}`);
+      put("wx-sky", d.sky);
+      put("wx-range", `${Math.round(d.high)}° / ${Math.round(d.low)}°`);
+      put("wx-rain", d.rain == null ? "--" : `${d.rain}%`);
+    }
+  } catch { /* shown as absent, below */ }
+  hudWeather.hidden = !ok;
+  weatherTimer = window.setTimeout(pollWeather, ok ? 10 * 60_000 : 30_000);
+}
+if (!shell) { pollLoad(); pollWeather(); }   // the desktop shell says when, via onMode
+
 const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
 const WS_URL = `${wsProto}//${window.location.host}/ws/voice`;
 const socket = createSocket(WS_URL);
@@ -413,11 +545,13 @@ const btnSettings = document.getElementById("btn-settings")!;
 btnSettings.addEventListener("click", (e) => {
   e.stopPropagation();
   menuDropdown.style.display = "none";
+  if (inOverlay()) shell?.toggleMode();      // the panel needs a real window
   openSettings();
 });
 
 // First-time setup detection — check after a short delay for server readiness
 setTimeout(() => {
+  if (inOverlay()) return;
   checkFirstTimeSetup();
 }, 2000);
 

@@ -101,6 +101,14 @@ arbitrary LLM and file content, so everything goes through
 - `frontend/src/orb.ts` — Three.js particle orb visualization
 - `frontend/src/voice.ts` — Web Speech API + audio playback
 - `frontend/src/main.ts` — Frontend state machine
+- `desktop/main.js` — The Electron shell. One transparent window, two modes:
+  `overlay` (small, always on top, dragged by the ring, click-through beside
+  it) and `full` (clock, PC load and weather panels). Tray menu and
+  Ctrl+Alt+E / M / F
+- `desktop/memo.js` — The iCloud Notes panel: icloud.com in its own session
+  with no preload. The user signs in on Apple's page; EDITH cannot read it
+- `game_watch.py` — Whether a full-screen game has the main monitor
+  (`/api/game`); the desktop shell moves to the second monitor while it does
 - `frontend/src/dashboard/` — The `/dashboard` run monitor (vanilla TS)
 - `run_store.py` — SQLite `runs` / `run_events` tables, six-value status enum
 - `run_executor.py` — Spawns `claude -p --output-format stream-json` and drives
