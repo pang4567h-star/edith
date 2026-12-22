@@ -1,7 +1,8 @@
 // The memo panel: iCloud Notes on the web, in a small always-on-top window.
 //
 // Apple has no Notes API, so this is icloud.com itself. The user signs in on
-// Apple's page; EDITH never sees the password and never reads the notes. It
+// Apple's page; EDITH never sees the password. The one note EDITH reads is the
+// to-do list, and that is notes.js, not this panel. It
 // has its own persistent session (cookies apart from the voice page), no
 // preload, no permissions, and stays on Apple's sites.
 

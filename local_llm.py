@@ -1,8 +1,9 @@
 """A local LLM, reached over the OpenAI-compatible chat API every local server
 speaks: Ollama (`/v1`), LM Studio, llama.cpp's `llama-server`, vLLM.
 
-This is the learning system's own model and nothing else's. The voice path
-stays on Claude Code (brain.py); what runs here is the slow, private,
+The learning system's model, and the connection offline_brain.py uses while
+Claude's limit is spent. Otherwise the voice path stays on Claude Code
+(brain.py); what learning runs here is the slow, private,
 free-to-call thinking that turns a failed run into a lesson, merges lessons
 into strategies, and writes and repairs skills. None of it is on the
 microphone's critical path, so a slow model costs nothing but patience.
@@ -78,7 +79,8 @@ class LocalLLM:
                                  trust_env=not loopback)
 
     async def chat(self, messages: list[dict], *, temperature: float = 0.2,
-                   max_tokens: int = 1200) -> str:
+                   max_tokens: int = 1200,
+                   reasoning_effort: str | None = None) -> str:
         """One completion. Returns the assistant's text."""
         if not self.enabled:
             raise LocalLLMError("no local model is configured — set "
@@ -86,6 +88,8 @@ class LocalLLM:
         body = {"model": self.model, "messages": messages,
                 "temperature": temperature, "max_tokens": max_tokens,
                 "stream": False}
+        if reasoning_effort:
+            body["reasoning_effort"] = reasoning_effort
         try:
             async with self._client() as client:
                 response = await client.post("/chat/completions", json=body)

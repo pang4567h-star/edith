@@ -38,6 +38,8 @@ PROTOCOL_VERSION = "2024-11-05"
 # _perform_staged_steers). 20s is ample for handlers that obey that rule, and
 # raising it would only buy patience for handlers that do not.
 TIMEOUT_SEC = 20.0
+# Editing an iCloud note is keystrokes into a page, checked afterwards.
+SLOW_TOOLS = {"todo": 90.0}
 
 TOOL_SPECS = [
     {
@@ -389,6 +391,101 @@ TOOL_SPECS = [
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
+        "name": "todo",
+        "description": (
+            "The user's to-do list, a note in his iCloud. 'list' reads it, "
+            "'add' writes a new line, 'done' takes a finished line out. Adding "
+            "and removing take about 15 seconds."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "add", "done"]},
+                "text": {"type": "string",
+                         "description": ("add: the task, short, in his words. done: the "
+                                         "line's own words, from 'list'.")},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "holodesk",
+        "description": (
+            "Open or close the holo desk: the user's webcam full screen with "
+            "EDITH's instruments over it. 'clear' empties the shelf and the "
+            "stage."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"action": {"type": "string", "enum": ["open", "close", "clear"]}},
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "look_at_camera",
+        "description": (
+            "SEE through the user's webcam: one frame comes back as an actual "
+            "image. For '스캔해', '이거 뭐야', '나 어때 보여'. Only when he has "
+            "just asked. After a scan on the holo desk, call holo_card."),
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "holo_card",
+        "description": (
+            "Put the thing you just saw with look_at_camera on the holo desk's "
+            "shelf, cut out of that picture."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "What it is, in Korean, a few words."},
+                "detail": {"type": "string", "description": "One short line about it."},
+                "box": {
+                    "type": "array", "items": {"type": "number"},
+                    "description": ("Where it is in the picture: left, top, right, bottom, "
+                                    "each 0 to 1. Close around the object."),
+                },
+            },
+            "required": ["name", "box"],
+        },
+    },
+    {
+        "name": "holo_build",
+        "description": (
+            "Show a 3D model on the holo desk, built from simple parts: a new "
+            "product made out of what was scanned, or anything he asks to see. "
+            "Use 5 to 25 parts so it reads as the real thing. y is up; one unit "
+            "scale throughout; it is centred and sized for you."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "tagline": {"type": "string", "description": "One short line, in Korean."},
+                "notes": {"type": "array", "items": {"type": "string"},
+                          "description": "Up to 5 short lines: features, or steps to use it."},
+                "parts": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "shape": {"type": "string", "enum": ["box", "cylinder", "cone", "sphere", "torus"]},
+                            "size": {"type": "array", "items": {"type": "number"},
+                                     "description": ("box: width, height, depth. cylinder: top radius, "
+                                                     "bottom radius, height. cone: radius, height. sphere: "
+                                                     "radius. torus: radius, tube radius (it stands "
+                                                     "upright; rotate 90 on x to lay it flat).")},
+                            "position": {"type": "array", "items": {"type": "number"},
+                                         "description": "Centre: x, y, z."},
+                            "rotation": {"type": "array", "items": {"type": "number"},
+                                         "description": "Degrees about x, y, z."},
+                            "color": {"type": "string", "description": "#rrggbb"},
+                            "opacity": {"type": "number", "description": "Below 1 for glass."},
+                        },
+                        "required": ["shape", "size"],
+                    },
+                },
+            },
+            "required": ["name", "parts"],
+        },
+    },
+    {
         "name": "look_at_screen",
         "description": (
             "SEE the user's screen: a picture of one display comes back "
@@ -428,6 +525,24 @@ TOOL_SPECS = [
                           "description": "80 (deeper) to 125 (higher); 5 is a clear step"},
                 "reset": {"type": "boolean", "description": "Back to normal."},
             },
+        },
+    },
+    {
+        "name": "quick_pc",
+        "description": (
+            "One immediate command on the user's PC: its volume, the music that is "
+            "playing, or opening a program. Instant, so use it rather than "
+            "control_pc whenever the whole request is one of these."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string",
+                           "enum": ["volume", "volume_up", "volume_down", "mute", "unmute",
+                                    "play", "pause", "next", "previous", "open"]},
+                "value": {"type": "string",
+                          "description": "volume: 0 to 100. open: the program's name."},
+            },
+            "required": ["action"],
         },
     },
     {
@@ -865,7 +980,7 @@ TOOL_SPECS = [
 # TOOL_SPECS stays the whole set: it is what every handler is checked against.
 UNAVAILABLE_ON_WINDOWS: set[str] = set()
 # And the other way round: pc_control.py is written against user32.
-WINDOWS_ONLY = {"control_pc"}
+WINDOWS_ONLY = {"control_pc", "quick_pc"}
 
 # answer_dialog's description, as true on Windows: the key goes into the
 # session's console rather than to Terminal.app, and no window comes forward.
@@ -990,7 +1105,7 @@ def _forward(tool: str, arguments: dict) -> tuple[bool, str, dict | None]:
                  "Authorization": f"Bearer {_token()}"})
     try:
         with urllib.request.urlopen(
-                req, timeout=TIMEOUT_SEC, context=_ssl_context_for(endpoint)) as resp:
+                req, timeout=SLOW_TOOLS.get(tool, TIMEOUT_SEC), context=_ssl_context_for(endpoint)) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as e:
         return False, f"EDITH refused the call ({e.code}).", None

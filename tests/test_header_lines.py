@@ -614,6 +614,10 @@ EXEMPT = {
     "pc_mcp.handle": (
         "JSON-RPC framing around `pc_mcp.call`; the `name` it reads is the "
         "tool the PC task's own model called, not a session's field"),
+    "server.tool_todo": (
+        "the fields are lines of the user's own to-do note, sent by the "
+        "desktop app; all of them go inside `_wrap_untrusted` and the header "
+        "is constant text"),
     "server.tool_control_pc": (
         "it prints only its own literals; the `id` it reads goes to "
         "`resume_from`. Covered by tests/test_pc_control.py"),

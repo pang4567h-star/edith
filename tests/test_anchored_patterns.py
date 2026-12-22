@@ -273,6 +273,13 @@ SAMPLES = {
     "SKILL_NAME_RE": "parse_dates",
     "_SHUTDOWN_RE": "edithshutdown",
     "_PC_STOP_RE": "stop",
+    "_DISMISS_RE": "작게",
+    "_HANDS_RE": "손동작켜",
+    "_PANELS_BACK_RE": "패널제자리로",
+    "_WORK_ON_RE": "작업시작",
+    "_WORK_OFF_RE": "작업끝",
+    "_COLOUR_RE": "#aabbcc",
+    "_HOLO_RE": "홀로데스크꺼",
 }
 
 ALPHABET = ("abcdefghijklmnopqrstuvwxyz0123456789"

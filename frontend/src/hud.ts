@@ -13,7 +13,17 @@ export interface Hud extends Orb {
   setMicLevel(level: number): void;
   /** Transparent and small, for the desktop overlay. */
   setOverlay(on: boolean): void;
+  /** Let the desktop show through behind the full screen (desktop app only). */
+  setSeeThrough(on: boolean): void;
 }
+
+const STATE_WORD: Record<OrbState, string> = {
+  idle: "STANDBY", listening: "LISTENING", thinking: "PROCESSING",
+  speaking: "RESPONDING", compacting: "REBOOTING",
+};
+
+const PULSE_SEC = 1.1;      // a shockwave, from the core to the edge of the screen
+const INTRO_SEC = 1.3;      // the rings assembling when the full screen opens
 
 interface Palette { main: string; glow: string; dim: string; speed: number; }
 
@@ -37,6 +47,13 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   let overlay = false;
   let scale = 1;
   let lastDraw = 0;
+  let seeThrough = false;
+  let now = performance.now() / 1000;
+  const pulses: { start: number; colour: string }[] = [];
+  let introAt = now;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const easeOut = (x: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
 
   // Letter-spaced by hand: canvas letterSpacing is not everywhere yet.
   function spaced(text: string, cx: number, y: number, gap: number,
@@ -95,6 +112,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   }
 
   function draw(t: number) {
+    now = t;
     // Palette and energy glide toward the current state.
     const target = PALETTES[state];
     pal.main = mix(pal.main, target.main, 0.06);
@@ -119,7 +137,65 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
 
     if (overlay) drawHalo(cx, cy, R * 1.7);
     else drawBackdrop();
-    drawRings(t, cx, cy, R);
+    const intro = overlay || still.matches ? 1 : (t - introAt) / INTRO_SEC;
+    if (!overlay) drawBrackets(easeOut(intro));
+    drawPulses(cx, cy, R);
+    drawRings(t, cx, cy, R * (0.35 + 0.65 * easeOut(intro)), easeOut(intro * 0.8));
+  }
+
+  // One shockwave per change of state, in the new state's colour.
+  function drawPulses(cx: number, cy: number, R: number) {
+    while (pulses.length && now - pulses[0].start > PULSE_SEC) pulses.shift();
+    // In the overlay it dies out inside the halo; there is no more canvas.
+    const reach = overlay ? R * 1.75 : Math.hypot(W, H) / 2;
+    ctx.save();
+    ctx.shadowBlur = 16;
+    for (const p of pulses) {
+      const x = Math.max(0, (now - p.start) / PULSE_SEC);
+      const r = R * 0.45 + (reach - R * 0.45) * easeOut(x);
+      const a = (1 - x) * (1 - x);
+      ctx.shadowColor = rgba(p.colour, a);
+      arc(cx, cy, r, 0, Math.PI * 2, rgba(p.colour, a * 0.9), 2.5);
+      // A broken second ring turning just behind it.
+      for (let i = 0; i < 4; i++) {
+        const from = x * 1.5 + i * (Math.PI / 2);
+        arc(cx, cy, r * 0.94, from, from + 0.7, rgba(p.colour, a * 0.5), 5);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Corner brackets that slide in from the middle of the screen.
+  function drawBrackets(intro: number) {
+    const inset = 6 + (1 - intro) * Math.min(W, H) * 0.25, len = 34;
+    ctx.save();
+    ctx.strokeStyle = rgba(pal.main, 0.7 * intro);
+    ctx.shadowColor = rgba(pal.glow, 0.8);
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [x, y, sx, sy] of [[inset, inset, 1, 1], [W - inset, inset, -1, 1],
+                                  [inset, H - inset, 1, -1], [W - inset, H - inset, -1, -1]]) {
+      ctx.moveTo(x + sx * len, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + sy * len);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // The radar: a wedge of light trailing round between the core and the rim.
+  function drawSweep(cx: number, cy: number, R: number) {
+    const turn = Math.PI * 2;
+    const g = ctx.createConicGradient((rot * 3.2) % turn, cx, cy);
+    g.addColorStop(0, rgba(pal.glow, 0));
+    g.addColorStop(0.72, rgba(pal.glow, 0));
+    g.addColorStop(1, rgba(pal.glow, 0.3 + energy * 0.25));
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.08, 0, turn);
+    ctx.arc(cx, cy, R * 0.42, 0, turn, true);
+    ctx.fillStyle = g;
+    ctx.fill();
   }
 
   // A soft dark disc, so the glow still reads over a white document.
@@ -135,8 +211,9 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   // Deep teal vignette + faint grid.
   function drawBackdrop() {
     const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
-    bg.addColorStop(0, "#06161c");
-    bg.addColorStop(1, "#020507");
+    // Over the desktop: thin enough to see it, dark enough to read against.
+    bg.addColorStop(0, seeThrough ? "rgba(4, 20, 30, 0.82)" : "#06161c");
+    bg.addColorStop(1, seeThrough ? "rgba(2, 8, 16, 0.9)" : "#020507");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = rgba(pal.dim, 0.08);
@@ -148,14 +225,17 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     ctx.stroke();
   }
 
-  function drawRings(t: number, cx: number, cy: number, R: number) {
+  function drawRings(t: number, cx: number, cy: number, R: number, drawn: number) {
+    // `drawn` is how much of each ring has been traced, 0 to 1.
+    const full = Math.PI * 2 * drawn;
+    drawSweep(cx, cy, R);
     ctx.save();
     ctx.shadowColor = rgba(pal.glow, 0.8);
     ctx.shadowBlur = 12;
 
     // 1. Outer tick ring, slow clockwise.
     const ticks = 120;
-    for (let i = 0; i < ticks; i++) {
+    for (let i = 0; i < ticks * drawn; i++) {
       const a = rot * 0.5 + (i / ticks) * Math.PI * 2;
       const long = i % 10 === 0;
       const r0 = R * 1.18, r1 = R * (long ? 1.25 : 1.21);
@@ -166,12 +246,12 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
       ctx.lineWidth = long ? 2 : 1;
       ctx.stroke();
     }
-    arc(cx, cy, R * 1.30, 0, Math.PI * 2, rgba(pal.dim, 0.5), 1);
+    arc(cx, cy, R * 1.30, 0, full, rgba(pal.dim, 0.5), 1);
 
     // 2. Segmented arcs, counter-clockwise.
     for (let i = 0; i < 6; i++) {
       const a0 = -rot * 1.3 + i * (Math.PI / 3);
-      arc(cx, cy, R * 1.08, a0, a0 + Math.PI / 4.2, rgba(pal.main, 0.75), 3);
+      arc(cx, cy, R * 1.08, a0, a0 + (Math.PI / 4.2) * drawn, rgba(pal.main, 0.75), 3);
     }
     // 3. Two long sweeping arcs, clockwise, faster.
     arc(cx, cy, R * 0.98, rot * 2.1, rot * 2.1 + Math.PI * 0.7, rgba(pal.glow, 0.9), 2);
@@ -179,7 +259,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
 
     // 4. Dashed ring.
     ctx.setLineDash([4, 8]);
-    arc(cx, cy, R * 0.90, 0, Math.PI * 2, rgba(pal.main, 0.4), 1.5);
+    arc(cx, cy, R * 0.90, 0, full, rgba(pal.main, 0.4), 1.5);
     ctx.setLineDash([]);
 
     // 5. Radial bars driven by voice (speaking) or mic (listening).
@@ -202,7 +282,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    arc(cx, cy, R * 0.60, 0, Math.PI * 2, rgba(pal.main, 0.6), 1.5);
+    arc(cx, cy, R * 0.60, 0, full, rgba(pal.main, 0.6), 1.5);
 
     // 6. Orbiting dots.
     for (let i = 0; i < 3; i++) {
@@ -248,6 +328,10 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
       ctx.shadowBlur = 10;
       spaced(fullName, cx, cy + R * 0.13, R * 0.003, (i) =>
         rgba(pal.main, i === 0 || fullName[i - 1] === " " ? 1 : 0.7));
+      // What he is doing, under the rim.
+      ctx.font = `600 ${Math.round(R * 0.062)}px 'Consolas', monospace`;
+      ctx.fillStyle = rgba(pal.main, 0.95);
+      spaced(STATE_WORD[state], cx, cy + R * 1.375, R * 0.02);
       ctx.restore();
     }
 
@@ -286,7 +370,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     if (destroyed) return;
     requestAnimationFrame(frame);
     // Always on screen, so the overlay idles at ~20 fps instead of 60+.
-    const quiet = state !== "thinking" && state !== "speaking";
+    const quiet = state !== "thinking" && state !== "speaking" && !pulses.length;
     if (overlay && quiet && ms - lastDraw < 48) return;
     lastDraw = ms;
     draw(ms / 1000);
@@ -297,10 +381,16 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   requestAnimationFrame(frame);
 
   return {
-    setState(s: OrbState) { state = s; },
+    setState(s: OrbState) {
+      if (s !== state && !still.matches) {
+        pulses.push({ start: performance.now() / 1000, colour: PALETTES[s].main });
+      }
+      state = s;
+    },
     setAnalyser(a: AnalyserNode | null) { analyser = a; },
     setMicLevel(level: number) { micLevel = level; },
-    setOverlay(on: boolean) { overlay = on; scale = on ? 0.6 : 1; resize(); },
+    setOverlay(on: boolean) { overlay = on; scale = on ? 0.6 : 1; introAt = performance.now() / 1000; resize(); },
+    setSeeThrough(on: boolean) { seeThrough = on; },
     destroy() {
       destroyed = true;
       window.removeEventListener("resize", resize);

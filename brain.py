@@ -63,7 +63,13 @@ ALLOWED_TOOLS = [
     "mcp__edith__what_is_on_screen",
     "mcp__edith__look_at_screen",
     "mcp__edith__control_pc",
+    "mcp__edith__quick_pc",
     "mcp__edith__adjust_voice",
+    "mcp__edith__todo",
+    "mcp__edith__holodesk",
+    "mcp__edith__look_at_camera",
+    "mcp__edith__holo_card",
+    "mcp__edith__holo_build",
     "mcp__edith__github_repo",
     "mcp__edith__usage_status",
     "mcp__edith__connections",
@@ -1294,6 +1300,11 @@ class Brain:
             self._failed = True
             log.error(f"brain: restart crashed: {e}", exc_info=True)
             await self._emit("failed", reason=f"restart crashed: {e}")
+
+    @property
+    def limited(self) -> bool:
+        """The subscription's usage limit is spent and has not reset yet."""
+        return self._rate_limited()
 
     def _rate_limited(self) -> bool:
         info = self.rate_limit

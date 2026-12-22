@@ -97,6 +97,14 @@ arbitrary LLM and file content, so everything goes through
   forwards `tools/call` to `POST /internal/tool`
 - `speech.py` — Sentence splitting and the scheduler that owns every
   utterance EDITH speaks
+- `holo.py` / `frontend/src/holo.ts` — The holo desk: the webcam full screen,
+  scans of what the user holds up, and 3D models the brain describes as parts.
+  The camera runs only while it is open, or for one `look_at_camera` frame
+- `frontend/src/hands.ts` / `panels.ts` — Hand control: MediaPipe (local wasm and
+  `public/models/hand_landmarker.task`) finds the hands, a pinch carries a
+  panel. Off at every start; `panels.ts` keeps where each panel was put
+- `frontend/src/chatlog.ts` — The conversation log on the full screen, kept in
+  the page's localStorage
 - `voice_settings.py` — Volume, speed and pitch (`<data>/voice.json`), set from
   the settings panel or by voice (`adjust_voice`), applied from the next sentence
 - `tts.py` — Fish Audio synthesis, one request per sentence chunk
@@ -108,7 +116,10 @@ arbitrary LLM and file content, so everything goes through
   it) and `full` (clock, PC load and weather panels). Tray menu and
   Ctrl+Alt+E / M / F
 - `desktop/memo.js` — The iCloud Notes panel: icloud.com in its own session
-  with no preload. The user signs in on Apple's page; EDITH cannot read it
+  with no preload. The user signs in on Apple's page
+- `desktop/notes.js` — The user's "to do list" note (the `todo` tool and the
+  right-hand panel). Reads that one note's record; edits by keystrokes into a
+  hidden page, reads the note back and undoes anything unexpected
 - `game_watch.py` — Whether a full-screen game has the main monitor
   (`/api/game`); the desktop shell moves to the second monitor while it does
 - `frontend/src/dashboard/` — The `/dashboard` run monitor (vanilla TS)
@@ -149,6 +160,8 @@ arbitrary LLM and file content, so everything goes through
   `control_pc` tool starts a run (origin `pc`) whose only tools are these, no
   shell or files. Refused during a full-screen game; the user moving the mouse
   or saying "멈춰" stops it
+- `quick_pc.py` — Volume, music keys and opening a program in one Windows call
+  (the `quick_pc` tool), and what "작업 시작하자" uses (`server._work_mode`)
 - `repo_read.py` — Cheap, model-free reading of a repository (no `claude`
   subprocess)
 - `project_maker.py` — Creates a new project directory from a spoken name,
@@ -159,6 +172,9 @@ arbitrary LLM and file content, so everything goes through
 - `local_llm.py` — The learning system's model: OpenAI-compatible chat over
   httpx (Ollama, LM Studio, llama.cpp, vLLM). Off unless
   `EDITH_LOCAL_LLM_MODEL` is set
+- `offline_brain.py` — The stand-in while Claude's usage limit is spent: talks
+  through a model on this PC, no tools. `server._offline_turn` asks first and
+  returns to Claude when the limit resets
 - `sandbox.py` — Runs evaluated code and learned skills in a
   `python -I -S -X utf8` child: scrubbed env, timeout, rlimits on POSIX and a
   one-process Job Object on Windows. Makes mistakes cheap; it is NOT a
@@ -213,6 +229,9 @@ EDITH builds**. It is only this repository's own copies that are gone.
   the local server. `EDITH_LOCAL_LLM_URL` (default
   `http://127.0.0.1:11434/v1`), `EDITH_LOCAL_LLM_API_KEY`,
   `EDITH_LOCAL_LLM_TIMEOUT` (default 120s) go with it
+- `EDITH_OFFLINE_MODEL` (optional) — the local model EDITH offers to switch to
+  when Claude's limit is spent. Same server as `EDITH_LOCAL_LLM_URL`, and
+  independent of learning
 - `EDITH_LEARNING_AUTO_APPLY` (optional, default off) — put reflected run
   lessons on trial without approval, and adopt improved versions of approved
   skills that pass their full suite and gain no new module. Brain lessons and

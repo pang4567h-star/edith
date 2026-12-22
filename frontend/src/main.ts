@@ -6,6 +6,10 @@
  */
 
 import { type OrbState } from "./orb";
+import { createChatLog } from "./chatlog";
+import type { createHoloDesk } from "./holo";
+import { placePanels, resetPanels } from "./panels";
+import { createTodo, type TodoReply } from "./todo";
 import { createHud } from "./hud";
 import { createVoiceInput, createAudioPlayer, createMicMonitor, type VoiceInput } from "./voice";
 import { createLocalVoiceInput } from "./localvoice";
@@ -35,8 +39,8 @@ function showError(msg: string) {
 function updateStatus(state: State) {
   const labels: Record<State, string> = {
     idle: "",
-    listening: "listening...",
-    thinking: "thinking...",
+    listening: "",           // the word is under the ring
+    thinking: "",
     speaking: "",
     compacting: "",          // the notice banner carries the words; the orb carries the state
   };
@@ -51,6 +55,21 @@ const hudTime = document.getElementById("hud-time")!;
 const hudDate = document.getElementById("hud-date")!;
 const hudStateEl = document.getElementById("hud-state")!;
 const hudLink = document.getElementById("hud-link")!;
+const banner = document.getElementById("work-banner")!;
+let bannerTimer: number | undefined;
+function workBanner(on: boolean) {
+  document.documentElement.classList.toggle("working", on);
+  banner.querySelector("b")!.textContent = on ? "WORKSPACE ONLINE" : "WORKSPACE CLOSED";
+  banner.querySelector("span")!.textContent = on ? "집중할 준비가 됐어요" : "수고하셨어요";
+  banner.hidden = true;
+  void banner.offsetWidth;            // start the animation over
+  banner.hidden = false;
+  clearTimeout(bannerTimer);
+  bannerTimer = window.setTimeout(() => { banner.hidden = true; }, 3600);
+}
+let linkLive = false;
+let offlineAi = false;      // Claude's limit is spent; the model on this PC answers
+function showLink() { hudLink.textContent = !linkLive ? "OFFLINE" : offlineAi ? "LOCAL AI" : "ONLINE"; }
 const hudUptime = document.getElementById("hud-uptime")!;
 const hudMic = document.getElementById("hud-mic")!;
 const capUser = document.getElementById("hud-cap-user")!;
@@ -66,6 +85,7 @@ const STATE_LABEL: Record<State, string> = {
 function hudState(s: State) {
   hudStateEl.textContent = STATE_LABEL[s];
   hudStateEl.dataset.state = s;
+  document.documentElement.dataset.state = s;     // the panels take its colour
 }
 
 function pad(n: number) { return String(n).padStart(2, "0"); }
@@ -79,7 +99,8 @@ function tickHud() {
   const up = Math.floor((Date.now() - pageStart) / 1000);
   hudUptime.textContent = `${pad(Math.floor(up / 3600))}:${pad(Math.floor(up / 60) % 60)}:${pad(up % 60)}`;
   const live = socket.isConnected();
-  hudLink.textContent = live ? "ONLINE" : "OFFLINE";
+  linkLive = live;
+  showLink();
   hudLink.dataset.ok = String(live);
 }
 
@@ -100,6 +121,44 @@ function captionUser(text: string) {
   fadeCaptionsLater();
 }
 
+// Loaded on first use: it brings three.js, which nothing else needs.
+let holoDesk: ReturnType<typeof createHoloDesk> | null = null;
+let holoVisible = true;
+async function holo() {
+  if (!holoDesk) {
+    const m = await import("./holo");
+    holoDesk ??= m.createHoloDesk(showError, () => handControl?.setVisible(handsVisible()));
+    holoDesk.setVisible(holoVisible);
+  }
+  return holoDesk;
+}
+
+// Hand control, also loaded on first use. Not while the holo desk has the camera.
+let handControl: ReturnType<typeof import("./hands").createHands> | null = null;
+const handsVisible = () => holoVisible && !holoDesk?.isOpen();
+async function hands(on: boolean) {
+  if (!handControl) {
+    if (!on) return;
+    const m = await import("./hands");
+    handControl ??= m.createHands(showError, () => onActivity(),
+      (now) => document.getElementById("btn-hands")!.classList.toggle("lit", now));
+    handControl.setVisible(handsVisible());
+  }
+  handControl.set(on);
+}
+document.getElementById("btn-hands")!.addEventListener("click", (e) => {
+  e.stopPropagation();
+  hands(!handControl?.isOn()).catch(() => showError("손동작을 불러오지 못했어요."));
+});
+
+async function cameraShot(id: string) {
+  let data: string | null = null;
+  try { data = await (await holo()).shot(); } catch (e) { console.warn("[camera]", e); }
+  socket.send({ type: "camera_shot", id, data });
+}
+
+const chat = createChatLog(document.getElementById("chat-lines")!, () => userLabel);
+
 let capUtt = -1;
 function captionEdith(text: string, utt: number) {
   if (utt !== capUtt) { capUtt = utt; capEdith.textContent = "EDITH · "; }
@@ -110,7 +169,7 @@ function captionEdith(text: string, utt: number) {
 
 fetch("/api/settings/status")
   .then((r) => r.json())
-  .then((d) => { const n = d?.env_keys_set?.user_name; if (n) userLabel = String(n); })
+  .then((d) => { const n = d?.env_keys_set?.user_name; if (n) { userLabel = String(n); chat.renamed(); } })
   .catch(() => {});
 
 // ---------------------------------------------------------------------------
@@ -120,19 +179,39 @@ fetch("/api/settings/status")
 const canvas = document.getElementById("orb-canvas") as HTMLCanvasElement;
 const orb = createHud(canvas);
 
+// The panels are laid out for a 1280x700 window and grow with a bigger one.
+// The left column is as wide as the space beside the ring allows.
+function sizePanels() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const ui = Math.max(0.75, Math.min(3, w / 1280, h / 700));
+  const beside = (w / 2 - Math.min(w, h) * 0.36) / ui - 44;
+  const root = document.documentElement.style;
+  root.setProperty("--ui", ui.toFixed(3));
+  root.setProperty("--side", `${Math.round(Math.max(230, Math.min(340, beside)))}px`);
+}
+sizePanels();
+placePanels();
+window.addEventListener("resize", () => { sizePanels(); placePanels(); });
+
 // ── desktop shell: overlay mode, memo panel (desktop/preload.js) ──────────
 // Absent in a plain browser, where the page simply stays full-window.
 interface DesktopShell {
-  onMode(cb: (mode: string) => void): void;
+  onMode(cb: (mode: string, visiting: boolean) => void): void;
   ready(): void;
   setGaming(on: boolean): void;
   dragStart(): void;
   dragEnd(): void;
   setInteractive(on: boolean): void;
+  /** `visiting`: open only until the conversation is over. */
+  setMode(mode: "full" | "overlay", visiting: boolean): void;
+  todo?(action: string, text?: string): Promise<TodoReply>;
   toggleMode(): void;
   toggleMemo(): void;
 }
 const shell = (window as { edithDesktop?: DesktopShell }).edithDesktop;
+let todo: ReturnType<typeof createTodo> | null = null;
+let onSummon = () => {}, onDismiss = () => {}, onActivity = () => {};
+let stepAside: (why: string, on: boolean) => void = () => {};
 const inOverlay = () => document.documentElement.classList.contains("overlay");
 if (shell) {
   let interactive = false;
@@ -166,13 +245,25 @@ if (shell) {
     interactive = on;
     shell.setInteractive(on);
   });
+  document.documentElement.classList.add("desktop");
+  orb.setSeeThrough(true);
   let mode = "";
-  shell.onMode((m) => {
+  if (shell.todo) {
+    const ask = shell.todo;
+    todo = createTodo(document.getElementById("hud-todo")!, ask, () => !inOverlay());
+  }
+  let visiting = false;
+  shell.onMode((m, v) => {
     mode = m;
+    visiting = v;
+    holoVisible = m !== "overlay";
+    holoDesk?.setVisible(holoVisible);
+    handControl?.setVisible(handsVisible());
+    onActivity();
     interactive = false;
     document.documentElement.classList.toggle("overlay", mode === "overlay");
     orb.setOverlay(mode === "overlay");
-    if (mode !== "overlay") { pollLoad(); pollWeather(); }
+    if (mode !== "overlay") { pollLoad(); pollWeather(); chat.toEnd(); todo?.refresh(); }
   });
   for (const [id, act] of [["btn-memo", shell.toggleMemo], ["btn-mode", shell.toggleMode]] as const) {
     const b = document.getElementById(id) as HTMLButtonElement;
@@ -185,14 +276,41 @@ if (shell) {
   // must agree, so a splash screen or an alt-tab flicker moves nothing.
   // A PC task needs to see and reach what is under EDITH, so the full screen
   // steps aside for it and comes back afterwards.
-  let steppedAside = false;
-  const makeRoom = (busy: boolean) => {
-    if (busy && mode === "full") { steppedAside = true; shell.toggleMode(); }
-    else if (!busy && steppedAside) {
-      steppedAside = false;
-      if (mode === "overlay") shell.toggleMode();
+  // So does a look at the screen, or the picture would be of EDITH.
+  let steppedAside: { visiting: boolean } | null = null;
+  const reasons = new Set<string>();
+  stepAside = (why, on) => {
+    if (on) reasons.add(why); else reasons.delete(why);
+    if (reasons.size && mode === "full" && !steppedAside) {
+      steppedAside = { visiting };
+      shell.setMode("overlay", false);
+    } else if (!reasons.size && steppedAside) {
+      const back = steppedAside;
+      steppedAside = null;
+      if (mode === "overlay") shell.setMode("full", back.visiting);
     }
   };
+
+  // Called by name: open the full screen, and shrink again once nobody has
+  // said or touched anything for a while. A full screen the user opened with
+  // the button stays until they close it.
+  const LINGER_MS = 60_000;
+  let quietTimer: number | undefined;
+  onActivity = () => {
+    clearTimeout(quietTimer);
+    if (!visiting) return;
+    quietTimer = window.setTimeout(() => {
+      const busy = currentState === "thinking" || currentState === "speaking"
+        || holoDesk?.isOpen()
+        || document.querySelector("#settings-container.open");
+      if (busy) onActivity(); else shell.setMode("overlay", false);
+    }, LINGER_MS);
+  };
+  for (const ev of ["pointermove", "pointerdown", "wheel", "keydown"]) {
+    window.addEventListener(ev, () => onActivity(), { passive: true });
+  }
+  onSummon = () => { if (!reasons.size) shell.setMode("full", true); onActivity(); };
+  onDismiss = () => { steppedAside = null; shell.setMode("overlay", false); };
   let last = false, told = false;
   const pollGame = async () => {
     try {
@@ -200,7 +318,7 @@ if (shell) {
       if (r.ok) {
         const state = await r.json();
         const now = Boolean(state.gaming);
-        makeRoom(Boolean(state.pc_task));
+        stepAside("task", Boolean(state.pc_task));
         if (now === last && now !== told) { told = now; shell.setGaming(now); }
         last = now;
       }
@@ -431,11 +549,52 @@ socket.onMessage((msg) => {
   const type = msg.type as string;
 
   if (type === "config") {
+    chat.reconnected();
+    stepAside("look", false);       // its "off" may have gone down with the old connection
     muteMicDuringSpeech = Boolean(msg.muteMicDuringSpeech);
     if (!sttMode) {
       sttMode = msg.stt === "browser" && hasWebSpeech ? "browser" : "local";
       sttModeReady();
     }
+  } else if (type === "said") {
+    chat.user(String(msg.text ?? ""));
+    onActivity();
+  } else if (type === "summon") {
+    onSummon();
+  } else if (type === "holo") {
+    if (msg.action === "open") { onSummon(); holo().then((h) => h.open()); }
+    else if (msg.action === "clear") holoDesk?.clear();
+    else holoDesk?.close();
+    onActivity();
+  } else if (type === "holo_card") {
+    onSummon();
+    holo().then(async (h) => { await h.open(); h.card(msg as never); });
+  } else if (type === "holo_build") {
+    onSummon();
+    holo().then(async (h) => { await h.open(); h.build(msg as never); });
+  } else if (type === "hands") {
+    if (msg.action === "reset") resetPanels();
+    else {
+      if (msg.action === "on") onSummon();
+      hands(msg.action === "on").catch(() => showError("손동작을 불러오지 못했어요."));
+    }
+  } else if (type === "work") {
+    workBanner(!!msg.on);
+    onActivity();
+  } else if (type === "offline") {
+    offlineAi = !!msg.on;
+    showLink();
+  } else if (type === "todo") {
+    const id = String(msg.id);
+    (todo ? todo.run(String(msg.action), String(msg.text ?? "")) : Promise.resolve({ error: "no_app" }))
+      .then((reply) => socket.send({ type: "todo", id, reply }));
+  } else if (type === "camera_shot") {
+    cameraShot(String(msg.id));
+  } else if (type === "dismiss") {
+    holoDesk?.close();
+    onDismiss();
+  } else if (type === "step_aside") {
+    stepAside("look", Boolean(msg.on));
   } else if (type === "heard") {
     // What Whisper made of the last utterance: caption it.
     captionUser(String(msg.text ?? ""));
@@ -448,6 +607,8 @@ socket.onMessage((msg) => {
     if (msg.text) {
       console.log("[EDITH]", msg.text);
       captionEdith(String(msg.text), Number(msg.utt));
+      chat.edith(String(msg.text), Number(msg.utt), Number(msg.idx));
+      onActivity();
     }
   } else if (type === "stop") {
     audioPlayer.stop();
@@ -468,6 +629,7 @@ socket.onMessage((msg) => {
     // A chunk TTS could not voice: show it instead of losing it
     console.log("[EDITH]", msg.text);
     statusEl.textContent = String(msg.text);
+    chat.edith(String(msg.text));
   } else if (type === "notice") {
     // Shown, never spoken. The server sends one when it is about to be busy
     // for a few seconds (a context rotation), and an empty string to clear it.

@@ -15,6 +15,7 @@ const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, screen, session
 const fs = require("fs");
 const path = require("path");
 const memo = require("./memo");
+const notes = require("./notes");
 
 const URL = process.env.EDITH_URL || "http://localhost:5173";
 const ICON = path.join(__dirname, "..", "assets", "edith.ico");
@@ -28,6 +29,7 @@ let tray = null;
 let hidden = false;
 let drag = null;
 let gaming = false;
+let visiting = false;    // full screen because EDITH was called: not a mode to remember
 // Two of each place: where the user keeps things normally, and where they go
 // on the second monitor while a game has the first.
 let prefs = {
@@ -47,7 +49,7 @@ function loadPrefs() {
 }
 
 function savePrefs() {
-  try { fs.writeFileSync(prefsFile(), JSON.stringify(prefs)); } catch { /* not worth stopping for */ }
+  try { fs.writeFileSync(prefsFile(), JSON.stringify(visiting ? { ...prefs, mode: "overlay" } : prefs)); } catch { /* not worth stopping for */ }
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -56,7 +58,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", () => setHidden(false));
 
   app.whenReady().then(() => {
-    // Microphone (and nothing else) for the EDITH page only.
+    // Microphone and webcam (and nothing else) for the EDITH page only.
     const local = (u) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u || "");
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
       cb(permission === "media" && local(details.requestingUrl || wc.getURL()));
@@ -87,6 +89,7 @@ function registerIpc() {
     applyMode();
   });
   ipcMain.on("toggle-mode", (e) => { if (fromPage(e)) toggleMode(); });
+  ipcMain.on("set-mode", (e, mode, visit) => { if (fromPage(e)) setMode(mode, visit); });
   ipcMain.on("toggle-memo", (e) => { if (fromPage(e)) toggleMemo(); });
   ipcMain.on("interactive", (e, on) => {
     if (fromPage(e) && prefs.mode === "overlay") clickThrough(!on);
@@ -95,6 +98,14 @@ function registerIpc() {
   ipcMain.on("drag-start", (e) => { if (fromPage(e) && prefs.mode === "overlay") startDrag(); });
   ipcMain.on("drag-end", (e) => { if (fromPage(e)) endDrag(); });
   memo.registerBar(toggleMemo);
+  ipcMain.handle("todo", async (e, action, text) => {
+    if (!fromPage(e)) return { error: "refused" };
+    try {
+      const items = action === "add" ? await notes.add(text)
+        : action === "done" ? await notes.remove(text) : await notes.list();
+      return { items: items.map((i) => ({ text: i.text, done: i.done })) };
+    } catch (err) { return { error: String(err && err.message).slice(0, 60) }; }
+  });
 }
 
 function clickThrough(on) {
@@ -198,7 +209,7 @@ function applyMode() {
   win.setAlwaysOnTop(overlay);
   clickThrough(overlay);
   fit();
-  win.webContents.send("mode", prefs.mode);
+  win.webContents.send("mode", prefs.mode, visiting);
   syncMemo();
   refreshTray();
 }
@@ -212,9 +223,29 @@ function syncMemo() {
 }
 
 function toggleMode() {
+  visiting = false;
   prefs.mode = prefs.mode === "overlay" ? "full" : "overlay";
   savePrefs();
   applyMode();
+}
+
+// The page's own switches: called by name, gone quiet, or out of the way of a
+// PC task. `visit` marks a full screen that is only passing through.
+function setMode(mode, visit) {
+  if (!win) return;
+  if (mode === "full") {
+    if (gaming && !away()) return;       // one monitor, and a game has it
+    if (prefs.mode === "full") {         // already open, perhaps behind something
+      if (hidden) setHidden(false);
+      win.setAlwaysOnTop(true);
+      win.setAlwaysOnTop(false);
+      return;
+    }
+  } else if (prefs.mode === "overlay") return;
+  visiting = mode === "full" && !!visit;
+  prefs.mode = mode;
+  savePrefs();
+  if (hidden && mode === "full") setHidden(false); else applyMode();
 }
 
 function toggleMemo() {
@@ -303,6 +334,6 @@ function createWindow() {
 
   win.on("page-title-updated", (e) => e.preventDefault());
   // The memo panel must not keep the app alive on its own.
-  win.on("closed", () => { clearInterval(drag); drag = null; win = null; app.quit(); });
+  win.on("closed", () => { clearInterval(drag); drag = null; win = null; notes.close(); app.quit(); });
   load();
 }
