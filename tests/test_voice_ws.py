@@ -394,7 +394,10 @@ def test_voice_shutdown_says_goodbye_then_stops_everything(client, monkeypatch):
 
 @pytest.mark.parametrize("text,expected", [
     ("이디스 셧다운", True), ("이디스 셧다운 해줘", True), ("Edith shutdown", True),
-    ("셧다운", False), ("이디스 셧다운이 뭐야", False), ("미국 정부 셧다운 뉴스 알려줘", False),
+    ("셧다운", True), ("음, shut down", True), ("쉿때둔", True), ("셧다운 해줘", True), ("이디스 쇼트다운", True),
+    ("이디스 소타우", True), ("이이디스 쇼다운 해줘", True), ("셧다운이 뭐야", False), ("쇼다운", False),
+    ("쉬었다", False), ("맛있다", False), ("소통", False), ("꺼", False), ("셧다운 하지 마", False), ("쉐도우", False),
+    ("이디스 셧다운이 뭐야", False), ("미국 정부 셧다운 뉴스 알려줘", False),
     ("이디스 종료", True), ("이디스 종료해", True), ("이디스, 종료해 줘.", True),
     ("이디스 꺼져", True), ("이디스 꺼", True), ("이디스 꺼줘", True), ("이디스야 꺼 주세요", True),
     ("이디스 종료하지 마", False), ("이디스 불 꺼줘", False), ("이디스 프로그램 종료해", False),

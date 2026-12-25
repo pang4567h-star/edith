@@ -826,16 +826,25 @@ def _is_fresh_start(text: str) -> bool:
     return any(p in compact for p in FRESH_START_PHRASES_KO)
 
 
+# The recogniser rarely spells these the same way twice. The odd ones below all
+# came back for a real command, live or in a hearing test over several voices.
+# Used on text with its spaces and punctuation taken out.
+_CALLED = (r"(?:음|어|자|헤이|해이|헤잇|테이|에이|이이|이|hey)*"
+           r"(?:이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|히디스|이지스|이비스|디스|edith|edis|eddies|hades|bdc)"
+           r"(?:야|아)?")
+
 # "이디스 셧다운" / "이디스 종료해" / "이디스 꺼져": turn everything off by
 # voice (same as the game-mode button).
 # The whole utterance must be the command -- his name, the word, an optional
-# polite ending -- so talking ABOUT a shutdown never triggers one. Whisper's
-# usual spellings of the name are accepted.
+# polite ending -- so talking ABOUT a shutdown never triggers one. "셧다운" is
+# enough without the name, but only in spellings that mean nothing else;
+# "종료" and "꺼" need it.
 _SHUTDOWN_RE = re.compile(
-    # "디스 SHOT DOWN" is how it came back live.
-    r"^(헤이|hey)?(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|디스|edith|edis|eddies|hades)(야|아)?(이제|그만)?"
-    r"(셧다운|셧따운|셔다운|샷다운|샷따운|샤다운|셧타운|shutdown|shotdown|shutdowns|종료|꺼)"
-    r"(해|해줘|해줄래|해주세요|해라|하자|시켜|시켜줘|져|줘|라|주세요|줄래)?"
+    rf"(?:{_CALLED}(?:이제|그만)?"
+    r"(?:(?:셧|셔|셨|셉|샷|샤|숏|쇼트|쇼|솟|소|숫|슛|쉿|쉬)(?:다|따|때|타|더)(?:운|둔|웅|우|오)"
+    r"|sh[uo]tdowns?|종료|꺼)"
+    r"|(?:음|어|자|이제|그만)*(?:(?:셧|셔|셨|샷|숏|쇼트|솟|슛|쉿)(?:다|따|때|타|더)(?:운|둔)|sh[uo]tdown))"
+    r"(?:해|해줘|해줄래|해주세요|해라|하자|하죠|해죠|시켜|시켜줘|져|줘|라|주세요|줄래)?"
 )
 SHUTDOWN_LINE = "시스템을 종료합니다. 다음에 또 불러 주세요."
 
@@ -851,15 +860,18 @@ def _is_shutdown_command(text: str) -> bool:
 _SUMMON_RE = re.compile(
     # "헤이" also comes back from the recogniser as 해이 or 헤이이디스, in one word.
     r"^\W*(?:(?:헤이|해이|헤잇|hey)\W*|(?:안녕|하이|야|저기|네|예|이|hi|hello|ok|okay)\W+)?"
-    r"(?:이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|edith|edis|eddies)(?:야|아|님)?(?![가-힣a-z])",
+    r"(?:이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|edith|edis|eddies)(?:야|아|님)?(?![가-힣a-z])"
+    # Misheard: with a "헤이" that settles it, or as all that was said.
+    r"|^\W*(?:(?:헤이|해이|hey)\W*(?:디스|[이에]?리스)|(?:테이|에이|이이)\W*이디스)(?:야|아)?(?![가-힣a-z])"
+    r"|^\W*(?:히디스|hades)\W*\Z",
     re.IGNORECASE)
 # "이디스 작게" / "오버레이로 가" / "이제 들어가": back to the small one. The whole
 # utterance must be the command, as with the shutdown.
 _DISMISS_RE = re.compile(
-    r"(헤이|hey)?(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|디스|edith|edis|eddies|hades)?(야|아)?(이제|그만)?"
-    r"(쉐도우|섀도우|셰도우|새도우|세도우|쉐도|섀도|셧도우|shadow|쉐도우모드|섀도우모드|shadowmode|"
-    r"작게|작아져|들어가|오버레이|작은화면|화면닫아|창닫아|화면줄여)"
-    r"(으?로|도)?(해|가|와|아|바꿔|돌아가|전환|전환해)?(줘|도돼|라|주세요)?")
+    rf"(?:{_CALLED})?(?:이제|그만)?"
+    r"(?:(?:쉐|섀|셰|새|세|쇠|쇄|쉐이)도우?(?:모드)?|셧도우|shadow(?:mode)?|"
+    r"[오우][버보][레래데]?이(?:로드|드)?|작게|작아져|들어가|작은화면|화면닫아|창닫아|화면줄여)"
+    r"(?:으?로|도)?(?:해|가|와|아|바꿔|돌아가|들어가|전환|전환해)?(?:줘|도돼|라|주세요)?")
 
 
 def _is_summon(text: str) -> bool:
