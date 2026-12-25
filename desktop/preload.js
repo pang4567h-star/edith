@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("edithDesktop", {
   onMode: (cb) => ipcRenderer.on("mode", (_e, mode, visiting) => cb(mode, !!visiting)),
+  onCommand: (cb) => ipcRenderer.on("command", (_e, command) => cb(command)),
   ready: () => ipcRenderer.send("page-ready"),
   setGaming: (on) => ipcRenderer.send("gaming", !!on),
   dragStart: () => ipcRenderer.send("drag-start"),

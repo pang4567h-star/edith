@@ -276,6 +276,7 @@ SAMPLES = {
     "_DISMISS_RE": "작게",
     "_HANDS_RE": "손동작켜",
     "_PANELS_BACK_RE": "패널제자리로",
+    "_FULL_RE": "큰화면으로와",
     "_WORK_ON_RE": "작업시작",
     "_WORK_OFF_RE": "작업끝",
     "_COLOUR_RE": "#aabbcc",

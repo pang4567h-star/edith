@@ -8,6 +8,9 @@ Without a Fish Audio key, Windows has a free fallback: the system's own SAPI
 voices (System.Speech), driven through one long-lived PowerShell process so
 each chunk does not pay PowerShell's ~1s startup. It returns WAV, which the
 browser's decodeAudioData plays as readily as MP3.
+
+`QwenSpeech` is the voice made on this PC (Qwen3-TTS, `qwen_voice.py`), used
+ahead of both when it is installed in `.tts/`.
 """
 from __future__ import annotations
 
@@ -20,9 +23,12 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 import httpx
+
+import data_paths
 
 log = logging.getLogger("edith.tts")
 
@@ -137,11 +143,22 @@ def windows_speech_available() -> bool:
 class WindowsSpeech:
     """Serialises chunks through one PowerShell process, restarting it if it dies."""
 
+    name = "Windows TTS"
+
     def __init__(self, voice: Optional[str] = None, timeout: float = 15.0):
         self.voice = voice if voice is not None else os.getenv("EDITH_WINDOWS_VOICE", WINDOWS_VOICE_DEFAULT)
         self.timeout = timeout
         self._proc: Optional[asyncio.subprocess.Process] = None
         self._lock = asyncio.Lock()
+        self._asking: Optional[asyncio.Task] = None
+
+    def _line(self, text: str, speed: float) -> bytes:
+        return b"%d %s\n" % (sapi_rate(speed), base64.b64encode(text.encode("utf-8")))
+
+    async def _exchange(self, text: str, speed: float) -> bytes:
+        self._proc.stdin.write(self._line(text, speed))
+        await self._proc.stdin.drain()
+        return (await asyncio.wait_for(self._proc.stdout.readline(), self.timeout)).strip()
 
     async def _start(self) -> asyncio.subprocess.Process:
         script = base64.b64encode(_SAPI_WORKER.encode("utf-16-le")).decode()
@@ -167,18 +184,21 @@ class WindowsSpeech:
         async with self._lock:
             t0 = time.monotonic()
             try:
+                # A caller cancelled mid-sentence (barge-in) leaves its answer
+                # still to come. Let it arrive, or the next sentence reads it.
+                if self._asking is not None:
+                    await asyncio.wait({self._asking})
                 if self._proc is None or self._proc.returncode is not None:
                     self._proc = await self._start()
-                self._proc.stdin.write(
-                    b"%d %s\n" % (sapi_rate(speed), base64.b64encode(text.encode("utf-8"))))
-                await self._proc.stdin.drain()
-                line = (await asyncio.wait_for(self._proc.stdout.readline(), self.timeout)).strip()
+                self._asking = asyncio.create_task(self._exchange(text, speed))
+                self._asking.add_done_callback(lambda t: t.cancelled() or t.exception())
+                line = await asyncio.shield(self._asking)
             except (OSError, asyncio.TimeoutError, ValueError) as e:
-                log.error(f"Windows TTS error: {e!r}")
+                log.error(f"{self.name} error: {e!r}")
                 await self.close()
                 return None
             if not line or line.startswith(b"ERR"):
-                log.error(f"Windows TTS failed for {text[:40]!r}: {line[:200]!r}")
+                log.error(f"{self.name} failed for {text[:40]!r}: {line[:200]!r}")
                 if not line:
                     await self.close()
                 return None
@@ -194,3 +214,75 @@ class WindowsSpeech:
                 await proc.wait()
             except (OSError, ProcessLookupError):
                 pass
+
+
+# ---------------------------------------------------------------------------
+# Qwen3-TTS: a voice made on this PC's graphics card
+# ---------------------------------------------------------------------------
+
+_HERE = Path(__file__).resolve().parent
+QWEN_PYTHON = _HERE / ".tts" / "venv" / "Scripts" / "python.exe"
+QWEN_MODEL = _HERE / ".tts" / "models" / "Qwen3-TTS-12Hz-1.7B-CustomVoice"
+QWEN_SPEAKER_DEFAULT = "sohee"
+QWEN_STYLE_DEFAULT = ""        # asking for "calm" makes her drag; her plain voice is calm enough
+
+
+def qwen_available() -> bool:
+    return (os.getenv("EDITH_QWEN_TTS", "true").lower() not in ("0", "false", "no")
+            and QWEN_PYTHON.is_file() and (QWEN_MODEL / "config.json").is_file())
+
+
+class QwenSpeech(WindowsSpeech):
+    """The same one-line-in, one-line-out worker, but slow to start (about
+    forty seconds) and holding some 5 GB of graphics memory. So it is loaded
+    and let go explicitly, and never started by a sentence that is waiting."""
+
+    name = "Qwen TTS"
+    START_TIMEOUT = 180.0
+
+    def __init__(self, timeout: float = 30.0):
+        super().__init__(voice=os.getenv("EDITH_QWEN_SPEAKER") or QWEN_SPEAKER_DEFAULT, timeout=timeout)
+
+    @property
+    def ready(self) -> bool:
+        return self._proc is not None and self._proc.returncode is None
+
+    def _line(self, text: str, speed: float) -> bytes:
+        return b"%.3f %s\n" % (speed, base64.b64encode(text.encode("utf-8")))
+
+    async def load(self) -> bool:
+        """Start the worker; True once it can speak."""
+        if self.ready:
+            return True
+        t0 = time.monotonic()
+        try:
+            self._proc = await self._spawn()
+        except (OSError, asyncio.TimeoutError, ValueError) as e:
+            log.error(f"{self.name} did not start: {e!r}")
+            return False
+        log.info(f"Qwen voice ready ({self.voice}) in {time.monotonic() - t0:.0f}s")
+        return True
+
+    async def _start(self) -> asyncio.subprocess.Process:
+        raise OSError("not loaded")
+
+    async def _spawn(self) -> asyncio.subprocess.Process:
+        # Its libraries have no business with EDITH's keys, or the network.
+        env = {k: v for k, v in os.environ.items()
+               if not any(word in k.upper() for word in ("KEY", "TOKEN", "SECRET", "PASSWORD"))}
+        env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1")
+        with open(data_paths.data_dir() / "qwen_voice.log", "wb") as errors:
+            proc = await asyncio.create_subprocess_exec(
+                str(QWEN_PYTHON), str(_HERE / "qwen_voice.py"), str(QWEN_MODEL), self.voice,
+                os.getenv("EDITH_QWEN_STYLE", QWEN_STYLE_DEFAULT),
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=errors, env=env,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), limit=64 * 1024 * 1024)
+        try:
+            line = await asyncio.wait_for(proc.stdout.readline(), self.START_TIMEOUT)
+            if line.strip() != b"READY":
+                raise OSError(f"the worker said {line[:80]!r}; see qwen_voice.log")
+        except BaseException:               # cancelled while loading, too
+            if proc.returncode is None:
+                proc.kill()
+            raise
+        return proc

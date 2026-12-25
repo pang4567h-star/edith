@@ -102,19 +102,30 @@ arbitrary LLM and file content, so everything goes through
   The camera runs only while it is open, or for one `look_at_camera` frame
 - `frontend/src/hands.ts` / `panels.ts` — Hand control: MediaPipe (local wasm and
   `public/models/hand_landmarker.task`) finds the hands, a pinch carries a
-  panel. Off at every start; `panels.ts` keeps where each panel was put
+  panel. Off at every start; `panels.ts` keeps where each panel was put, and
+  lets the mouse drag them too
+- `pc_stats.py` / `frontend/src/gauges.ts` — The full screen's PC and network
+  panels (`/api/system`): measured figures only, a missing one hides its row
+- `frontend/src/hud.ts` — The ring, its state colours and the four labels round
+  it. The line typed under it is a `transcript` with `typed: true`
 - `frontend/src/chatlog.ts` — The conversation log on the full screen, kept in
   the page's localStorage
 - `voice_settings.py` — Volume, speed and pitch (`<data>/voice.json`), set from
   the settings panel or by voice (`adjust_voice`), applied from the next sentence
-- `tts.py` — Fish Audio synthesis, one request per sentence chunk
+- `tts.py` — Synthesis, one request per sentence chunk: Qwen3-TTS, Fish Audio,
+  then the Windows voice, each standing in when the one before cannot speak
+- `qwen_voice.py` — The Qwen3-TTS worker, run by the Python in `.tts/` (ignored
+  by git: Python 3.12, PyTorch cu128, `faster-qwen3-tts==0.5.4`, which needs
+  `transformers==5.15.1`, and the 1.7B CustomVoice weights). Holds ~5 GB of
+  graphics memory, so `server._keep_qwen_voice` lets it go during a full-screen
+  game and while the offline model is on
 - `frontend/src/orb.ts` — Three.js particle orb visualization
 - `frontend/src/voice.ts` — Web Speech API + audio playback
 - `frontend/src/main.ts` — Frontend state machine
 - `desktop/main.js` — The Electron shell. One transparent window, two modes:
   `overlay` (small, always on top, dragged by the ring, click-through beside
   it) and `full` (clock, PC load and weather panels). Tray menu and
-  Ctrl+Alt+E / M / F
+  Ctrl+Alt+E / M / F / H (hand control) / R (panels back)
 - `desktop/memo.js` — The iCloud Notes panel: icloud.com in its own session
   with no preload. The user signs in on Apple's page
 - `desktop/notes.js` — The user's "to do list" note (the `todo` tool and the
@@ -214,6 +225,8 @@ EDITH builds**. It is only this repository's own copies that are gone.
   rejection is not enough with a given microphone
 - `FISH_API_KEY` (required) — Fish Audio TTS
 - `FISH_VOICE_ID` (optional) — Voice model ID
+- `EDITH_QWEN_TTS` (optional, default true) — `false` never uses the Qwen voice.
+  `EDITH_QWEN_SPEAKER` (default `sohee`) and `EDITH_QWEN_STYLE` go with it
 - `USER_NAME` (optional) — Your name for EDITH to use
 - `EDITH_DATA_DIR` (optional) — Where EDITH writes everything: the SQLite
   database, memory Markdown, usage.json, the tool token. Defaults to `data/`

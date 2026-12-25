@@ -9,6 +9,7 @@ import re
 
 MAX_PARTS = 40
 MAX_NOTES = 5
+MAX_PARAGRAPHS = 5
 # How many numbers each shape's `size` takes.
 SHAPES = {"box": 3, "cylinder": 3, "cone": 2, "sphere": 1, "torus": 2}
 _COLOUR_RE = re.compile(r"#[0-9a-fA-F]{6}")
@@ -38,7 +39,24 @@ def card(args: dict) -> dict:
         box = _numbers(box, 4, 0.0, 1.0, "box")
         if box[2] - box[0] < 0.02 or box[3] - box[1] < 0.02:
             raise ValueError("box is left, top, right, bottom as fractions of the picture")
-    return {"name": name, "detail": _text(args.get("detail"), 80), "box": box}
+    return {"name": name, "detail": _text(args.get("detail"), 80), "box": box,
+            "search": args.get("search") is True}
+
+
+def article(args: dict) -> dict:
+    title = _text(args.get("title"), 60)
+    if not title:
+        raise ValueError("title is missing")
+
+    def lines(key: str, count: int, limit: int) -> list[str]:
+        given = args.get(key)
+        given = given if isinstance(given, list) else [given] if given else []
+        return [t for t in (_text(v, limit) for v in given[:count]) if t]
+    text = lines("text", MAX_PARAGRAPHS, 600)
+    if not text:
+        raise ValueError("text is empty")
+    return {"title": title, "text": text, "facts": lines("facts", 6, 90),
+            "sources": lines("sources", 4, 60)}
 
 
 def model(args: dict) -> dict:

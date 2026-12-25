@@ -114,6 +114,17 @@ def test_echo_of_edith_own_words_is_ignored(client):
         assert [t for t, _ in server.brain_instance.turns] == ["hello there", "what is the weather like"]
 
 
+def test_a_typed_line_is_never_taken_for_his_own_voice(client):
+    c, server = client
+    with c.websocket_connect("/ws/voice") as ws:
+        ws.receive_json(); ws.receive_json()
+        ws.send_json({"type": "transcript", "text": "hello there", "isFinal": True})
+        _drain_until(ws, lambda m: m["type"] == "audio")
+        ws.send_json({"type": "transcript", "text": "echo hello there", "isFinal": True, "typed": True})
+        _drain_until(ws, lambda m: m["type"] == "audio" and m["text"] == "Echo: echo hello there.")
+        assert [t for t, _ in server.brain_instance.turns] == ["hello there", "echo hello there"]
+
+
 def test_say_that_again_replays_without_a_brain_turn(client):
     c, server = client
     with c.websocket_connect("/ws/voice") as ws:
@@ -388,6 +399,8 @@ def test_voice_shutdown_says_goodbye_then_stops_everything(client, monkeypatch):
     ("이디스 꺼져", True), ("이디스 꺼", True), ("이디스 꺼줘", True), ("이디스야 꺼 주세요", True),
     ("이디스 종료하지 마", False), ("이디스 불 꺼줘", False), ("이디스 프로그램 종료해", False),
     ("이디스 꺼지지 마", False), ("종료해", False),
+    ("디스 SHOT DOWN", True), ("헤이 이디스 셧다운", True), ("이디스 샷다운 해", True),
+    ("이디스 쉐도우", False), ("디스크 종료", False),
 ])
 def test_only_the_whole_command_shuts_down(client, text, expected):
     _, server = client

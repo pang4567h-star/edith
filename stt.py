@@ -29,6 +29,10 @@ from typing import Optional
 log = logging.getLogger("edith.stt")
 
 SAMPLE_RATE = 16000
+# Whisper does not know the name: "헤이 이디스" came back as "HADES" and "헤이
+# 이리스". Only the name is hinted; a longer list of command words was slower and
+# leaked into other sentences.
+NAME_HINT = "헤이 이디스"
 _MODEL_DIR = Path(__file__).parent / "data" / "models"
 
 _model = None
@@ -121,6 +125,7 @@ def _transcribe_sync(pcm16: bytes) -> str:
         vad_filter=True,
         condition_on_previous_text=False,
         no_speech_threshold=0.6,
+        hotwords=NAME_HINT,
     )
     text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.8).strip()
     return _drop_hallucination(text)

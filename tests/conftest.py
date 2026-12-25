@@ -11,6 +11,8 @@ def _never_spawn_a_real_brain(monkeypatch):
     monkeypatch.setenv("EDITH_BRAIN_AUTOSTART", "0")
     # Never load the real Whisper model in tests; local recognition has its own.
     monkeypatch.setenv("EDITH_STT", "browser")
+    # Nor the real speech model, which fills the graphics card.
+    monkeypatch.setenv("EDITH_QWEN_TTS", "false")
 
 
 @pytest.fixture(autouse=True)

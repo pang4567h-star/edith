@@ -13,7 +13,7 @@ JPEG = b"\xff\xd8\xff\xe0fake"
 
 def test_card_and_model_are_bounded():
     c = holo.card({"name": " 컵\n라면 ", "box": [-1, 0.1, 0.5, 9]})
-    assert c == {"name": "컵 라면", "detail": "", "box": [0, 0.1, 0.5, 1]}
+    assert c == {"name": "컵 라면", "detail": "", "box": [0, 0.1, 0.5, 1], "search": False}
     m = holo.model({"name": "x", "parts": [{"shape": "sphere", "size": [1e9], "opacity": 0}]})
     assert m["parts"] == [{"shape": "sphere", "size": [1000.0], "position": [0, 0, 0],
                            "rotation": [0, 0, 0], "colour": "#c8d8e0", "opacity": 0.05}]
@@ -75,3 +75,19 @@ def test_the_desk_opens_without_a_brain_turn(client):  # noqa: F811
         seen = _drain_until(ws, lambda m: m["type"] == "audio", limit=20)
         assert {"type": "holo", "action": "open"} in seen
         assert srv.brain_instance.turns == []
+
+
+def test_an_article_is_bounded_and_needs_text():
+    a = holo.article({"title": " 춘식이\n케이스 ", "text": ["하나", "", "둘"] + ["x" * 900] * 9,
+                      "facts": "제조사: 카카오", "sources": ["나무위키"] * 9})
+    assert a["title"] == "춘식이 케이스" and a["text"][:2] == ["하나", "둘"]
+    assert len(a["text"]) <= holo.MAX_PARAGRAPHS and max(map(len, a["text"])) <= 600
+    assert a["facts"] == ["제조사: 카카오"] and len(a["sources"]) == 4
+    for bad in ({"text": ["a"]}, {"title": "a"}, {"title": "a", "text": [" "]}):
+        with pytest.raises(ValueError):
+            holo.article(bad)
+
+
+def test_a_card_says_whether_a_search_follows():
+    assert holo.card({"name": "컵", "search": True})["search"] is True
+    assert holo.card({"name": "컵", "search": "yes"})["search"] is False

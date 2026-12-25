@@ -19,7 +19,8 @@ export interface Part {
   colour: string;
   opacity: number;
 }
-export interface Card { name: string; detail: string; box: number[] | null; }
+export interface Card { name: string; detail: string; box: number[] | null; search?: boolean; }
+export interface Article { title: string; text: string[]; facts: string[]; sources: string[]; }
 export interface Model { name: string; tagline: string; notes: string[]; parts: Part[]; }
 
 function el(tag: string, cls: string, text = ""): HTMLElement {
@@ -136,7 +137,32 @@ export function createHoloDesk(onError: (msg: string) => void, onOpen: () => voi
     return c;
   }
 
-  function card({ name, detail, box }: Card) {
+  // ── what was found out about a scan ─────────────────────────────────
+  let searching = 0;
+  function article(a: Article) {
+    clearTimeout(searching);
+    clearModel();
+    info.replaceChildren(el("div", "holo-tag", "SEARCH RESULT"), el("div", "holo-name", a.title),
+                         ...a.facts.map((f) => el("div", "holo-note", f)),
+                         ...a.text.map((t) => el("p", "holo-text", t)),
+                         ...(a.sources.length ? [el("div", "holo-tag", `출처 · ${a.sources.join(", ")}`)] : []));
+    info.classList.add("article");
+    info.scrollTop = 0;
+    info.hidden = false;
+  }
+
+  function lookingUp(name: string) {
+    clearTimeout(searching);
+    clearModel();
+    info.replaceChildren(el("div", "holo-tag holo-busy", "SEARCHING…"), el("div", "holo-name", name));
+    info.classList.add("article");
+    info.hidden = false;
+    // The answer may never come (he interrupted, or nothing was found).
+    searching = window.setTimeout(() => { info.hidden = true; }, 60_000);
+  }
+
+  function card({ name, detail, box, search }: Card) {
+    if (search) lookingUp(name);
     scans++;
     const item = el("div", "holo-card");
     if (lastShot) item.append(crop(box));
@@ -208,6 +234,8 @@ export function createHoloDesk(onError: (msg: string) => void, onOpen: () => voi
     turntable.add(fit);
     camera.position.set(0, 0, 4);
 
+    clearTimeout(searching);
+    info.classList.remove("article");
     info.replaceChildren(el("div", "holo-tag", "PROTOTYPE"), el("div", "holo-name", model.name),
                          el("div", "holo-detail", model.tagline),
                          ...model.notes.map((n) => el("div", "holo-note", n)));
@@ -257,6 +285,7 @@ export function createHoloDesk(onError: (msg: string) => void, onOpen: () => voi
   for (const ev of ["pointerup", "pointercancel"]) stage.addEventListener(ev, () => { dragging = false; });
 
   function clear() {
+    clearTimeout(searching);
     clearModel();
     shelf.replaceChildren();
     scans = 0;
@@ -275,6 +304,6 @@ export function createHoloDesk(onError: (msg: string) => void, onOpen: () => voi
         if (on && turntable.children.length && !builtAt) { builtAt = performance.now(); requestAnimationFrame(frame); }
       }
     },
-    shot, card, build, clear,
+    shot, card, article, build, clear,
   };
 }

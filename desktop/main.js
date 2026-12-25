@@ -70,9 +70,15 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     createWindow();
     createTray();
-    globalShortcut.register("Control+Alt+E", () => setHidden(!hidden));
-    globalShortcut.register("Control+Alt+M", toggleMemo);
-    globalShortcut.register("Control+Alt+F", toggleMode);
+    for (const [keys, run] of [
+      ["Control+Alt+E", () => setHidden(!hidden)],
+      ["Control+Alt+M", toggleMemo],
+      ["Control+Alt+F", toggleMode],
+      ["Control+Alt+H", () => tellPage("hands")],
+      ["Control+Alt+R", () => tellPage("panels-reset")],
+    ]) {
+      if (!globalShortcut.register(keys, run)) console.warn(`${keys} is taken by another program`);
+    }
     for (const ev of ["display-metrics-changed", "display-added", "display-removed"]) screen.on(ev, fit);
     setInterval(keepOnTop, 5000);
   });
@@ -283,9 +289,18 @@ function refreshTray() {
       { label: "왼쪽 위", click: () => moveTo(false, false) },
     ] },
     { label: "메모 (Ctrl+Alt+M)", type: "checkbox", checked: prefs.memo, click: toggleMemo },
+    { label: "손동작 켜기/끄기 (Ctrl+Alt+H)", click: () => tellPage("hands") },
+    { label: "패널 제자리로 (Ctrl+Alt+R)", click: () => tellPage("panels-reset") },
     { type: "separator" },
     { label: "화면 닫기", click: () => app.quit() },
   ]));
+}
+
+// Shortcuts and menu items the page itself carries out.
+function tellPage(command) {
+  if (!win) return;
+  if (hidden) setHidden(false);
+  win.webContents.send("command", command);
 }
 
 function createWindow() {

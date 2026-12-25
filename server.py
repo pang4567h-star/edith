@@ -102,6 +102,7 @@ import learning_store
 import local_llm
 import notifier
 import offline_brain
+import pc_stats
 import sandbox
 import tts
 import holo
@@ -364,6 +365,14 @@ STT_CORRECTIONS = {
     r"\bquad\b": "Claude",
     r"\beddie'?s\b": "EDITH",
     r"\bedis\b": "EDITH",
+    # What Whisper writes for "헤이 이디스" (heard live, 2026-12-23).
+    r"^\W*(?:헤이|해이|에이|hey)\W*디스(?![가-힣])": "헤이 이디스",
+    r"^\W*hades\b": "헤이 이디스",
+    r"^\W*(?:헤이|해이|헤잇|에이|제이|히히|hey)\W*(?:이|에|아이|에이)[디리지즈집비]스(?:야)?(?![가-힣])": "헤이 이디스",
+    r"^\W*이[리지집]스\W*$": "이디스",
+    r"^\W*hey\W+it(?:'s| is)\b": "헤이 이디스",
+    r"^(\W*(?:헤이\W*)?)이\s+디스(?![가-힣])": r"\1이디스",
+    r"(?:[송선]\s?동[작자]|손\s?동자)(?=\s*(?:을|를|좀)?\s*(?:켜|꺼|끄|커|퍼|터|시작|종료))": "손동작",
 }
 
 
@@ -489,7 +498,9 @@ _last_greeting_time: float = 0
 # ---------------------------------------------------------------------------
 
 def voice_backend() -> str:
-    """"fish", "windows", or "" when EDITH has no voice at all."""
+    """"qwen", "fish", "windows", or "" when EDITH has no voice at all."""
+    if _qwen_speech is not None and _qwen_speech.ready:
+        return "qwen"
     if tts.fish_key_usable(FISH_API_KEY):
         return "fish"
     if WINDOWS_TTS_FALLBACK and tts.windows_speech_available():
@@ -500,6 +511,10 @@ def voice_backend() -> str:
 async def synthesize_speech(text: str) -> Optional[bytes]:
     """Generate speech audio from text using Fish Audio TTS, or the Windows fallback."""
     backend = voice_backend()
+    if backend == "qwen" and (audio := await _synth_qwen(text)):
+        return audio
+    if backend == "qwen":
+        backend = voice_backend()        # it may have just died
     if backend == "windows":
         return await _synth_windows(text)
     if backend != "fish":
@@ -545,6 +560,8 @@ session_watcher: "session_watch.SessionWatcher | None" = None
 session_clients: set = set()
 _tts_client: Optional[httpx.AsyncClient] = None
 _windows_speech: Optional[tts.WindowsSpeech] = None
+_qwen_speech: Optional[tts.QwenSpeech] = None
+_qwen_task: Optional[asyncio.Task] = None
 _brain_notice_at = {"restarting": 0.0}
 _bg_tasks: set[asyncio.Task] = set()
 _CONTENT_FRAMES = ("audio", "text")
@@ -663,6 +680,43 @@ async def _synth_windows(text: str) -> Optional[bytes]:
     return r.audio
 
 
+async def _synth_qwen(text: str) -> Optional[bytes]:
+    r = await _qwen_speech.synthesize(
+        text, speed=voice_settings.synthesis_speed(voice_settings.load()))
+    if r is None:
+        return None
+    log.debug(f"tts (qwen): {len(text)} chars, total {r.total_sec:.2f}s")
+    return r.audio
+
+
+QWEN_CHECK_SEC = 5.0
+QWEN_RETRY_SEC = 600.0
+
+
+def _qwen_wanted() -> bool:
+    """Its graphics memory goes to a full-screen game, or to the offline model,
+    while either needs it; the Windows voice speaks meanwhile."""
+    return tts.qwen_available() and not _offline.on and not game_watch.gaming()
+
+
+async def _keep_qwen_voice() -> None:
+    """Load the PC's own voice, and let it go and take it back as above."""
+    retry_at = 0.0
+    while True:
+        try:
+            if not _qwen_wanted():
+                if _qwen_speech.ready:
+                    log.info("Qwen voice let go: a game or the offline model needs the graphics card")
+                    await _qwen_speech.close()
+            elif not _qwen_speech.ready and time.monotonic() >= retry_at:
+                if not await _qwen_speech.load():
+                    retry_at = time.monotonic() + QWEN_RETRY_SEC
+        except Exception:
+            log.warning("Qwen voice check failed", exc_info=True)
+            retry_at = time.monotonic() + QWEN_RETRY_SEC
+        await asyncio.sleep(QWEN_CHECK_SEC)
+
+
 # When Fish Audio refuses (no credit, bad key, outage), speak with the Windows
 # voice instead of going silent, and skip Fish for a while so every sentence
 # does not pay a failed round trip first.
@@ -676,7 +730,9 @@ def _windows_fallback_ok() -> bool:
 
 async def _synth_for_speech(text: str) -> Optional[bytes]:
     global _fish_down_until
-    if voice_backend() == "windows":
+    if voice_backend() == "qwen" and (audio := await _synth_qwen(text)):
+        return audio
+    if not tts.fish_key_usable(FISH_API_KEY) and _windows_fallback_ok():
         return await _synth_windows(text)
     if _windows_fallback_ok() and time.monotonic() < _fish_down_until:
         return await _synth_windows(text)
@@ -776,8 +832,9 @@ def _is_fresh_start(text: str) -> bool:
 # polite ending -- so talking ABOUT a shutdown never triggers one. Whisper's
 # usual spellings of the name are accepted.
 _SHUTDOWN_RE = re.compile(
-    r"^(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|edith|edis|eddies)(야|아)?"
-    r"(셧다운|셧따운|셔다운|shutdown|종료|꺼)"
+    # "디스 SHOT DOWN" is how it came back live.
+    r"^(헤이|hey)?(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|디스|edith|edis|eddies|hades)(야|아)?(이제|그만)?"
+    r"(셧다운|셧따운|셔다운|샷다운|샷따운|샤다운|셧타운|shutdown|shotdown|shutdowns|종료|꺼)"
     r"(해|해줘|해줄래|해주세요|해라|하자|시켜|시켜줘|져|줘|라|주세요|줄래)?"
 )
 SHUTDOWN_LINE = "시스템을 종료합니다. 다음에 또 불러 주세요."
@@ -793,15 +850,16 @@ def _is_shutdown_command(text: str) -> bool:
 # "이디스가 뭐야" is a question about the name.
 _SUMMON_RE = re.compile(
     # "헤이" also comes back from the recogniser as 해이 or 헤이이디스, in one word.
-    r"^\W*(?:(?:헤이|해이|헤잇|hey)\W*|(?:안녕|하이|야|저기|hi|hello|ok|okay)\W+)?"
+    r"^\W*(?:(?:헤이|해이|헤잇|hey)\W*|(?:안녕|하이|야|저기|네|예|이|hi|hello|ok|okay)\W+)?"
     r"(?:이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|edith|edis|eddies)(?:야|아|님)?(?![가-힣a-z])",
     re.IGNORECASE)
 # "이디스 작게" / "오버레이로 가" / "이제 들어가": back to the small one. The whole
 # utterance must be the command, as with the shutdown.
 _DISMISS_RE = re.compile(
-    r"(헤이|hey)?(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|edith|edis|eddies)?(야|아)?(이제|그만)?"
-    r"(작게|작아져|들어가|오버레이|작은화면|화면닫아|창닫아|화면줄여)"
-    r"(로)?(해|가|바꿔|돌아가|전환|전환해)?(줘|도돼|라|주세요)?")
+    r"(헤이|hey)?(이디스|에디스|이디쓰|에디쓰|이디즈|에디즈|디스|edith|edis|eddies|hades)?(야|아)?(이제|그만)?"
+    r"(쉐도우|섀도우|셰도우|새도우|세도우|쉐도|섀도|셧도우|shadow|쉐도우모드|섀도우모드|shadowmode|"
+    r"작게|작아져|들어가|오버레이|작은화면|화면닫아|창닫아|화면줄여)"
+    r"(으?로|도)?(해|가|와|아|바꿔|돌아가|전환|전환해)?(줘|도돼|라|주세요)?")
 
 
 def _is_summon(text: str) -> bool:
@@ -1196,8 +1254,11 @@ def _active_project_names() -> list[str]:
 
 
 async def start_brain_and_speech() -> None:
-    global brain_instance, speech, _tts_client
+    global brain_instance, speech, _tts_client, _qwen_speech, _qwen_task
     _tts_client = httpx.AsyncClient(timeout=15.0)
+    if tts.qwen_available():
+        _qwen_speech = tts.QwenSpeech()
+        _qwen_task = asyncio.create_task(_keep_qwen_voice())
     if voice_backend() == "windows":
         log.info(f"no Fish Audio key: speaking with the Windows voice "
                  f"({os.getenv('EDITH_WINDOWS_VOICE', tts.WINDOWS_VOICE_DEFAULT)})")
@@ -1401,7 +1462,9 @@ async def _maybe_rotate() -> None:
 async def stop_brain_and_speech() -> None:
     """Stop the brain first (no more turns), then the mouth, then the HTTP client.
     Each step is isolated so one failure cannot leak the others."""
-    global brain_instance, speech, _tts_client, _windows_speech
+    global brain_instance, speech, _tts_client, _windows_speech, _qwen_speech, _qwen_task
+    if _qwen_task is not None:
+        _qwen_task.cancel()
     # A generation must never vanish without a trace. The entry is written
     # whether or not the brain was in a state to write one itself, and the
     # whole step is wrapped: journalling must never prevent shutdown.
@@ -1426,7 +1489,8 @@ async def stop_brain_and_speech() -> None:
     for label, coro in (("brain", brain_instance.stop() if brain_instance else None),
                         ("speech", speech.stop() if speech else None),
                         ("tts client", _tts_client.aclose() if _tts_client else None),
-                        ("windows speech", _windows_speech.close() if _windows_speech else None)):
+                        ("windows speech", _windows_speech.close() if _windows_speech else None),
+                        ("qwen speech", _qwen_speech.close() if _qwen_speech else None)):
         if coro is None:
             continue
         try:
@@ -1434,7 +1498,7 @@ async def stop_brain_and_speech() -> None:
         except Exception as e:
             log.warning(f"shutdown: {label} did not stop cleanly: {e}")
     brain_instance, speech, _tts_client = None, None, None
-    _windows_speech = None
+    _windows_speech = _qwen_speech = _qwen_task = None
 
 
 # Completions are held and spoken together at the next pause: the user asked
@@ -2159,25 +2223,37 @@ async def health():
 
 @app.get("/api/system")
 async def system_load():
-    """CPU and memory use for the HUD gauges, polled every two seconds.
+    """The full screen's PC panels, polled every two seconds (pc_stats.py), and
+    which model and voice are in use for the labels round the ring."""
+    return {**await asyncio.to_thread(pc_stats.read), "engine": _engine_names()}
 
-    `cpu_percent(None)` never blocks: it measures since the previous call. The
-    very first call has nothing to compare with and answers 0.0. psutil is a
-    Windows-only dependency here, so elsewhere the gauges are told there is
-    nothing to show rather than being shown a zero.
-    """
-    try:
-        import psutil
-    except ImportError:
-        return {"available": False}
-    mem = psutil.virtual_memory()
+
+def _engine_names() -> dict:
+    voice = voice_backend()
+    if voice == "fish" and _windows_fallback_ok() and time.monotonic() < _fish_down_until:
+        voice = "windows"            # Fish Audio is failing; this is what is heard
     return {
-        "available": True,
-        "cpu": psutil.cpu_percent(None),
-        "ram": mem.percent,
-        "ram_used": mem.total - mem.available,
-        "ram_total": mem.total,
+        "model": _offline.brain.model if _offline.on else os.getenv("EDITH_BRAIN_MODEL", "sonnet"),
+        "local": _offline.on,
+        "voice": voice,
+        "stt": "local" if STT_LOCAL else "browser",
     }
+
+
+class MediaRequest(BaseModel):
+    key: str
+
+
+@app.post("/api/media")
+async def media_button(req: MediaRequest):
+    """The full screen's music buttons: one press of the keyboard's media key."""
+    if req.key not in quick_pc.MEDIA_KEYS:
+        return JSONResponse({"error": "unknown key"}, status_code=400)
+    try:
+        await asyncio.to_thread(quick_pc.media_key, req.key)
+    except quick_pc.PCError as e:
+        return JSONResponse({"error": str(e)}, status_code=501)
+    return {"ok": True}
 
 
 @app.get("/api/game")
@@ -2781,8 +2857,10 @@ TAINT_EXEMPT_TOOLS = {
         "gated"),
     # The acting tools. They change something; they do not read.
     "spawn_run": "it starts work, it does not read",
+    "edith_window": "it moves EDITH's own window about, it does not read",
     "holodesk": "it opens, clears or closes a view, it does not read",
     "holo_card": "it draws the brain's own words, it does not read",
+    "holo_article": "it shows the brain's own words, it does not read",
     "holo_build": "it draws the brain's own model, it does not read",
     "adjust_voice": "it reads and sets three numbers of EDITH's own",
     "quick_pc": "one fixed PC command, answered in constant words and a number",
@@ -6618,28 +6696,75 @@ def _holo_command(text: str) -> str | None:
     return None if m is None else "open" if m.group(5) in ("열어", "켜") else "close"
 
 
-# "손동작 켜줘" / "패널 제자리로": the page does it (frontend/src/hands.ts).
+# EDITH's own window: hand control, where the panels are, big or small. Said
+# plainly it is done here at once; any other wording reaches the brain, which
+# has the same thing as the `edith_window` tool. The page does the work.
 _HANDS_RE = re.compile(
-    r"((헤이|hey)?(이디스|에디스|이디쓰|에디쓰|edith)(야|아)?)?(손동작|손동작모드|손동작인식|제스처|제스쳐|핸드트래킹)(을|를|좀)?"
-    r"(켜|시작|시작해|꺼|종료|종료해|그만)(줘|주세요)?")
+    r"((헤이|hey)?(이디스|에디스|이디쓰|에디쓰|edith)(야|아)?)?"
+    r"(손동작|핸드컨트롤러?|핸드콘트롤|핸드트래킹|손인식|제스[처쳐])(모드|인식|기능)?(을|를|은|좀)?(이제|다시)?"
+    r"(?:(?P<on>켜|시작|시작해)|(?P<unsure>커|퍼|펴|터|커져|퍼져|터져)|(?P<off>꺼|끄기|끄고|꺼주고|종료|종료해|그만))(줘|주어|주세요|라)?"
+    r"(?P<back>(그리고)?((패널|창|위치|배치)(들|을|를|은)?)*"
+    r"(제자리|원래대로|원위치|초기화|기본위치|원래위치|기본배치)(으?로)?"
+    r"(되돌려|돌려|되돌려놔|돌려놔|해|옮겨|놔)?(줘|주세요)?)?")
 _PANELS_BACK_RE = re.compile(
-    r"((헤이|hey)?(이디스|에디스|이디쓰|에디쓰|edith)(야|아)?)?(패널|창|화면)(을|를|들|좀|위치|배치)?(다시|전부|모두)?"
-    r"(제자리로|원래대로|원위치|초기화)(돌려|돌려놔|해|옮겨|놔)?(줘|주세요)?")
+    r"((헤이|hey)?(이디스|에디스|이디쓰|에디쓰|edith)(야|아)?)?(패널|창|화면)(을|를|들|좀|은|위치|배치)*(다시|전부|모두)?"
+    r"(제자리|원래대로|원위치|초기화|기본위치|원래위치|기본배치)(으?로)?"
+    r"(되돌려|돌려|되돌려놔|돌려놔|해|옮겨|놔)?(줘|주세요)?")
+_FULL_RE = re.compile(
+    r"((헤이|hey)?(이디스|에디스|이디쓰|에디쓰|edith)(야|아)?)?(큰|전체|메인|풀)(화면|스크린)(으?로|이)?"
+    r"(와|아|나와|가|커져|바꿔|전환|전환해|띄워|켜|열어|해)*(줘|주세요|라)?")
+_WINDOW_SAID = {
+    "hands_on": "손동작을 켰어요. 엄지와 검지로 집어서 옮겨 보세요.",
+    "hands_off": "손동작을 껐어요.",
+    "hands_toggle": "손동작을 바꿨어요.",
+    "panels_reset": "패널을 제자리로 돌려놨어요.",
+    "full": "큰 화면으로 왔어요.",
+    "overlay": "작은 화면으로 바꿨어요.",
+}
+_WINDOW_MESSAGES = {
+    "hands_on": {"type": "hands", "action": "on"},
+    "hands_off": {"type": "hands", "action": "off"},
+    # "켜줘" and "꺼줘" both come back as "커줘": whichever it is not now.
+    "hands_toggle": {"type": "hands", "action": "toggle"},
+    "panels_reset": {"type": "hands", "action": "reset"},
+    "full": {"type": "summon"},
+    "overlay": {"type": "dismiss"},
+}
 
 
-def _hands_command(text: str) -> str | None:
+def _window_command(text: str) -> list[str]:
+    """What the whole sentence asks of EDITH's window; [] when it is not that."""
     said = _compact(text)
     if _PANELS_BACK_RE.fullmatch(said):
-        return "reset"
+        return ["panels_reset"]
+    if _FULL_RE.fullmatch(said):
+        return ["full"]
     m = _HANDS_RE.fullmatch(said)
-    return None if m is None else "on" if m.group(7) in ("켜", "시작", "시작해") else "off"
+    if m is None:
+        return []
+    return ["hands_on" if m.group("on") else "hands_toggle" if m.group("unsure") else "hands_off"] + (["panels_reset"] if m.group("back") else [])
 
 
-async def _hands_by_voice(action: str) -> None:
-    await _voice_emit({"type": "hands", "action": action})
-    await speech.say({"on": "손동작을 켰어요. 엄지와 검지로 집어서 옮겨 보세요.",
-                      "off": "손동작을 껐어요.",
-                      "reset": "패널을 제자리로 돌려놨어요."}[action], Priority.NORMAL)
+async def _window_by_voice(actions: list[str]) -> None:
+    for action in actions:
+        await _voice_emit(_WINDOW_MESSAGES[action])
+    line = ("손동작을 끄고 패널을 제자리로 돌려놨어요." if actions == ["hands_off", "panels_reset"]
+            else _WINDOW_SAID[actions[-1]])
+    await speech.say(line, Priority.NORMAL)
+
+
+async def tool_edith_window(args: dict) -> str:
+    message = _WINDOW_MESSAGES.get(str(args.get("action")))
+    if args.get("action") == "shutdown":
+        log.info("Shutdown requested through the brain")
+        _spawn(_voice_shutdown())
+        return "Shutting down; the goodbye is said for you. Write nothing more."
+    if message is None:
+        return "That didn't work: there is no such action."
+    if not voice_clients:
+        return "There is no EDITH window open."
+    await _voice_emit(message)
+    return "Done."
 
 
 async def _holo_by_voice(action: str) -> None:
@@ -6765,6 +6890,15 @@ async def tool_holo_card(args: dict) -> str:
     return "It is on the shelf."
 
 
+async def tool_holo_article(args: dict) -> str:
+    try:
+        article = holo.article(args)
+    except ValueError as e:
+        return f"That didn't work: {e}."
+    await _voice_emit({"type": "holo_article", **article})
+    return "It is on the desk beside the scan."
+
+
 async def tool_holo_build(args: dict) -> str:
     try:
         model = holo.model(args)
@@ -6774,10 +6908,10 @@ async def tool_holo_build(args: dict) -> str:
     return f"It is on the desk, {len(model['parts'])} parts, turning slowly."
 
 
-TOOL_HANDLERS.update({"holodesk": tool_holodesk, "look_at_camera": tool_look_at_camera,
-                      "todo": tool_todo, "holo_card": tool_holo_card, "holo_build": tool_holo_build})
+TOOL_HANDLERS.update({"edith_window": tool_edith_window, "holodesk": tool_holodesk, "look_at_camera": tool_look_at_camera,
+                      "todo": tool_todo, "holo_card": tool_holo_card, "holo_article": tool_holo_article, "holo_build": tool_holo_build})
 # The two that can turn the webcam on: only ever when the user is the one asking.
-ACTING_TOOLS.update({"holodesk", "look_at_camera"})
+ACTING_TOOLS.update({"edith_window", "holodesk", "look_at_camera"})
 # Edits his iCloud note.
 ACTING_TOOLS.add("todo")
 
@@ -7770,7 +7904,7 @@ async def voice_handler(ws: WebSocket):
     WebSocket protocol (milestone 1):
 
     Client -> Server:
-        {"type": "transcript", "text": "...", "isFinal": true}
+        {"type": "transcript", "text": "...", "isFinal": true}      "typed": true from the keyboard
         {"type": "interim", "text": "..."}          partial recognition, throttled
         {"type": "played", "utt": 3, "idx": 1}      one audio chunk finished playing
 
@@ -7784,7 +7918,7 @@ async def voice_handler(ws: WebSocket):
         {"type": "said", "text": "..."}              what the user said, once accepted
         {"type": "summon"} / {"type": "dismiss"}     called by name / sent back to the overlay
         {"type": "holo", "action": "open"|"close"|"clear"}
-        {"type": "holo_card", ...} / {"type": "holo_build", ...}    see holo.py
+        {"type": "holo_card", ...} / {"type": "holo_article", ...} / {"type": "holo_build", ...}    see holo.py
         {"type": "camera_shot", "id": "..."}         answered with the same id and a JPEG
         {"type": "hands", "action": "on"|"off"|"reset"}   panels moved by hand
         {"type": "work", "on": true}                  work mode begins or ends
@@ -7907,7 +8041,13 @@ async def voice_handler(ws: WebSocket):
                     log.info("PC task stopped by voice")
                     _spawn(_stop_pc_task())
                     continue
+                if msg.get("typed") is True:
+                    # Typed on the full screen: it cannot be his own voice
+                    # coming back, and it does cut him off.
+                    await speech.barge_in(keep_unread=False, reason="typed")
                 verdict = await speech.user_final(text)
+                if verdict == "echo" and msg.get("typed") is True:
+                    verdict = "speech"
                 if verdict == "replay":
                     # "Say that again": resend what was already synthesized —
                     # no brain turn, so no cost and no risk of coming back
@@ -7937,9 +8077,9 @@ async def voice_handler(ws: WebSocket):
                     await _voice_emit({"type": "summon" if working else "dismiss"})
                     _spawn(_work_mode(working))
                     continue
-                hands_action = _hands_command(text)
-                if hands_action:
-                    _spawn(_hands_by_voice(hands_action))
+                window_actions = _window_command(text)
+                if window_actions:
+                    _spawn(_window_by_voice(window_actions))
                     continue
                 holo_action = _holo_command(text)
                 if holo_action:

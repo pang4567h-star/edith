@@ -104,3 +104,119 @@ async def test_windows_speech_returns_wav_and_survives_its_worker_dying():
         assert r is not None and r.audio[:4] == b"RIFF"
     finally:
         await w.close()
+
+
+# ── the voice made on this PC ────────────────────────────────────────────────
+
+_FAKE_WORKER = '''
+import base64, sys, time
+print("READY", flush=True)
+for line in sys.stdin.buffer:
+    speed, b64 = line.split()
+    text = base64.b64decode(b64).decode("utf-8")
+    if text == "slow":
+        time.sleep(0.4)
+    if text == "bad":
+        print("ERR no", flush=True)
+    else:
+        print(base64.b64encode(f"{speed.decode()}|{text}".encode()).decode(), flush=True)
+'''
+
+
+@pytest.fixture
+def qwen(monkeypatch, tmp_path):
+    """QwenSpeech with its model swapped for an echo, run by this Python."""
+    import tts
+    monkeypatch.setenv("EDITH_DATA_DIR", str(tmp_path))
+    (tmp_path / "qwen_voice.py").write_text(_FAKE_WORKER, encoding="utf-8")
+    monkeypatch.setattr(tts, "_HERE", tmp_path)
+    monkeypatch.setattr(tts, "QWEN_PYTHON", Path(sys.executable))
+    return tts.QwenSpeech()
+
+
+@pytest.mark.asyncio
+async def test_qwen_speaks_only_once_loaded(qwen):
+    assert await qwen.synthesize("안녕") is None and not qwen.ready
+    try:
+        assert await qwen.load() and qwen.ready
+        assert (await qwen.synthesize("안녕", speed=1.25)).audio == "1.250|안녕".encode()
+        assert await qwen.synthesize("bad") is None
+        assert qwen.ready, "one bad sentence must not cost a reload"
+    finally:
+        await qwen.close()
+    assert not qwen.ready
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_sentence_is_never_heard_in_place_of_the_next(qwen):
+    import asyncio
+    try:
+        await qwen.load()
+        cut_off = asyncio.create_task(qwen.synthesize("slow"))
+        await asyncio.sleep(0.1)
+        cut_off.cancel()
+        assert (await qwen.synthesize("next")).audio == b"1.000|next"
+    finally:
+        await qwen.close()
+
+
+@pytest.mark.asyncio
+async def test_the_worker_is_not_given_the_keys(qwen, monkeypatch):
+    import tts
+    monkeypatch.setenv("FISH_API_KEY", "sk-secret")
+    seen = {}
+
+    async def spawn(*args, env, **kw):
+        seen.update(env)
+        raise OSError("enough")
+
+    monkeypatch.setattr(tts.asyncio, "create_subprocess_exec", spawn)
+    assert not await qwen.load()
+    assert "FISH_API_KEY" not in seen and seen["HF_HUB_OFFLINE"] == "1"
+
+
+@pytest.mark.asyncio
+async def test_a_failing_qwen_voice_falls_back(monkeypatch):
+    import server
+
+    class Dead:
+        ready = True
+
+        async def synthesize(self, text, speed=1.0):
+            return None
+
+    async def windows(text):
+        return b"windows"
+
+    monkeypatch.setattr(server, "_qwen_speech", Dead())
+    monkeypatch.setattr(server, "FISH_API_KEY", "")
+    monkeypatch.setattr(server, "_windows_fallback_ok", lambda: True)
+    monkeypatch.setattr(server, "_synth_windows", windows)
+    assert server.voice_backend() == "qwen"
+    assert await server._synth_for_speech("안녕") == b"windows"
+
+
+def test_a_game_or_the_offline_model_gets_the_graphics_card(monkeypatch):
+    import server
+    monkeypatch.setattr(server.tts, "qwen_available", lambda: True)
+    monkeypatch.setattr(server.game_watch, "gaming", lambda: False)
+    assert server._qwen_wanted()
+    monkeypatch.setattr(server._offline, "on", True)
+    assert not server._qwen_wanted()
+    monkeypatch.setattr(server._offline, "on", False)
+    monkeypatch.setattr(server.game_watch, "gaming", lambda: True)
+    assert not server._qwen_wanted()
+
+
+@pytest.mark.parametrize("speed", [0.5, 0.85, 1.25, 2.0])
+def test_changing_the_speed_keeps_the_pitch_and_the_loudness(speed):
+    np = pytest.importorskip("numpy")
+    from qwen_voice import change_speed
+    rate = 24000
+    wav = (0.5 * np.sin(2 * np.pi * 200 * np.arange(rate * 2) / rate)).astype(np.float32)
+    out = change_speed(wav, speed, rate)
+    assert abs(len(out) / rate - 2 / speed) < 0.01
+    body = out[rate // 10:-rate // 10]
+    peak = np.argmax(np.abs(np.fft.rfft(body))) * rate / len(body)
+    assert abs(peak - 200) < 3
+    assert abs(np.sqrt(np.mean(body ** 2)) - 0.3535) < 0.02

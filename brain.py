@@ -66,9 +66,11 @@ ALLOWED_TOOLS = [
     "mcp__edith__quick_pc",
     "mcp__edith__adjust_voice",
     "mcp__edith__todo",
+    "mcp__edith__edith_window",
     "mcp__edith__holodesk",
     "mcp__edith__look_at_camera",
     "mcp__edith__holo_card",
+    "mcp__edith__holo_article",
     "mcp__edith__holo_build",
     "mcp__edith__github_repo",
     "mcp__edith__usage_status",
@@ -777,10 +779,12 @@ class Brain:
             "--tools", ",".join(granted_tools(c.connections)),
             "--settings", json.dumps({"crossSessionInbound": "accept"}),
             "--dangerously-skip-permissions",
-            "--append-system-prompt", self.launch_prompt(),
         ]
         if c.mcp_config:
             cmd += ["--mcp-config", str(c.mcp_config)]
+        # After the tools: this is the one argument with newlines in it, and
+        # whatever cuts a command line short must not take the tools with it.
+        cmd += ["--append-system-prompt", self.launch_prompt()]
         cmd += list(c.extra_args)
         return cmd
 

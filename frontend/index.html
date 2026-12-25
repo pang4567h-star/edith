@@ -22,7 +22,7 @@
           <rect x="3" y="4" width="18" height="14" rx="1"/><rect x="12" y="11" width="7" height="5"/>
         </svg>
       </button>
-      <button id="btn-hands" title="손동작으로 패널 옮기기 켜기/끄기 (카메라 사용)">
+      <button id="btn-hands" title="손동작으로 패널 옮기기 켜기/끄기, 카메라 사용 (Ctrl+Alt+H)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11V3.5a1.5 1.5 0 0 1 3 0V11V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7c-3 0-4.500-1.500-6-4l-2-3.500a1.500 1.500 0 0 1 2.600-1.500L8 14"/>
         </svg>
@@ -55,38 +55,28 @@
     </div>
 
     <!-- HUD panels -->
+    <div id="hud-head">
+      <b>E.D.I.T.H SYSTEM</b>
+      <span>TACTICAL INTELLIGENCE · <i id="head-link">--</i></span>
+    </div>
     <div id="hud-left">
     <div id="hud-clock" class="hud-panel">
-      <div id="hud-time">--:--</div>
+      <div id="hud-time">--:--:--</div>
       <div id="hud-date"></div>
     </div>
     <div id="hud-load" class="hud-panel" hidden>
-      <div class="hud-title">PC</div>
-      <div class="gauges">
-        <div class="gauge" id="gauge-cpu">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="gauge-track" cx="50" cy="50" r="42" pathLength="100" />
-            <circle class="gauge-fill" cx="50" cy="50" r="42" pathLength="100" />
-          </svg>
-          <b id="cpu-value">--</b>
-          <span>CPU</span>
-        </div>
-        <div class="gauge" id="gauge-ram">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="gauge-track" cx="50" cy="50" r="42" pathLength="100" />
-            <circle class="gauge-fill" cx="50" cy="50" r="42" pathLength="100" />
-          </svg>
-          <b id="ram-value">--</b>
-          <span>RAM</span>
-        </div>
-      </div>
-      <div class="hud-row"><span>MEMORY</span><b id="ram-detail">--</b></div>
+      <div class="hud-title">DIAGNOSTICS<em id="hud-procs"></em></div>
+      <div class="graph"><canvas id="cpu-graph"></canvas><span>CPU LOAD <b id="cpu-value">--</b></span></div>
+      <div class="meter" id="m-ram"><span>MEMORY</span><b></b><i></i></div>
+      <div class="meter" id="m-gpu" hidden><span>GPU</span><b></b><i></i></div>
+      <div class="meter" id="m-vram" hidden><span>VRAM</span><b></b><i></i></div>
+      <div class="meter" id="m-temp" hidden><span>GPU TEMP</span><b></b><i></i></div>
+      <div class="meter" id="m-disk" hidden><span>DISK</span><b></b><i></i></div>
     </div>
     <div id="hud-weather" class="hud-panel" hidden>
-      <div class="hud-title">TODAY · <span id="wx-label"></span></div>
+      <div class="hud-title">TODAY<em id="wx-label"></em></div>
       <div class="wx-now"><b id="wx-temp">--</b><span id="wx-sky"></span></div>
-      <div class="hud-row"><span>최고 / 최저</span><b id="wx-range">--</b></div>
-      <div class="hud-row"><span>강수 확률</span><b id="wx-rain">--</b></div>
+      <div class="wx-more"><span>최고/최저 <b id="wx-range">--</b></span><span>비 <b id="wx-rain">--</b></span></div>
     </div>
     <div id="hud-chat" class="hud-panel">
       <div class="hud-title">대화 기록</div>
@@ -94,21 +84,45 @@
     </div>
     </div>
     <div id="work-banner" hidden><b></b><span></span></div>
+    <div id="hud-right">
     <div id="hud-todo" class="hud-panel" hidden>
       <div class="todo-title">To Do List<span id="todo-count"></span></div>
       <div id="todo-lines"></div>
       <div id="todo-note" hidden></div>
     </div>
+    <div id="hud-net" class="hud-panel" hidden>
+      <div class="hud-title">NETWORK</div>
+      <div class="graph"><canvas id="net-graph"></canvas></div>
+      <div class="hud-row"><b id="net-down"></b><b id="net-up"></b></div>
+    </div>
     <div id="hud-system" class="hud-panel">
-      <div class="hud-title">SYSTEM</div>
-      <div class="hud-row"><span>STATE</span><b id="hud-state">--</b></div>
-      <div class="hud-row"><span>LINK</span><b id="hud-link">--</b></div>
-      <div class="hud-row"><span>UPTIME</span><b id="hud-uptime">00:00:00</b></div>
+      <div class="hud-title">AUDIO LINK<em id="hud-uptime">00:00:00</em></div>
+      <canvas id="voice-strip"></canvas>
+      <div class="hud-row"><b id="hud-state">--</b><b id="hud-link">--</b></div>
       <div class="hud-row"><span>MIC</span><i class="hud-bar"><i id="hud-mic"></i></i></div>
+      <div class="media-keys">
+        <button type="button" data-key="previous" title="이전 곡"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14l-10-7z"/></svg></button>
+        <button type="button" data-key="playpause" title="재생/일시정지"><svg viewBox="0 0 24 24"><path d="M4 5l9 7-9 7zM15 5h2v14h-2zM19 5h2v14h-2z"/></svg></button>
+        <button type="button" data-key="next" title="다음 곡"><svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM16 5h2v14h-2z"/></svg></button>
+      </div>
+    </div>
+    <div id="hud-keys" class="hud-panel" hidden>
+      <div class="hud-title">CONTROLS</div>
+      <div class="hud-row"><kbd>Ctrl+Alt+F</kbd><span>큰 화면/오버레이</span></div>
+      <div class="hud-row"><kbd>Ctrl+Alt+H</kbd><span>손동작</span></div>
+      <div class="hud-row"><kbd>Ctrl+Alt+M</kbd><span>메모</span></div>
+      <div class="hud-row"><kbd>Ctrl+Alt+R</kbd><span>패널 제자리로</span></div>
+      <div class="hud-row"><kbd>Esc</kbd><span>말 멈추기</span></div>
+    </div>
     </div>
     <div id="hud-caption">
       <div id="hud-cap-user"></div>
       <div id="hud-cap-edith"></div>
+      <form id="hud-type">
+        <input id="type-line" type="text" maxlength="500" autocomplete="off" spellcheck="false"
+               placeholder="&quot;헤이 이디스&quot;라고 부르거나 여기에 입력하세요" aria-label="이디스에게 글로 말하기" />
+        <button type="submit" title="보내기 (Enter)">SEND</button>
+      </form>
     </div>
 
     <div id="status-text"></div>

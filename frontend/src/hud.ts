@@ -4,7 +4,7 @@
  * A drop-in replacement for the particle orb: same `Orb` interface, plus a
  * microphone level. Concentric rotating rings around a glowing core with the
  * name in it; an inner ring of radial bars follows his voice while he speaks
- * and the microphone while he listens; a waveform strip runs under the rings.
+ * and the microphone while he listens.
  */
 
 import type { Orb, OrbState } from "./orb";
@@ -15,7 +15,17 @@ export interface Hud extends Orb {
   setOverlay(on: boolean): void;
   /** Let the desktop show through behind the full screen (desktop app only). */
   setSeeThrough(on: boolean): void;
+  /** Four labels round the ring: upper left, upper right, lower left, lower right. */
+  setCallouts(list: Callout[]): void;
+  /** How loud her voice is right now, 0 to 1. */
+  voiceLevel(): number;
 }
+
+export interface Callout { title: string; value: string; }
+
+/** The ring on the full screen. The panels leave room for it. */
+export const fullRadius = (w: number, h: number) => Math.min(h * 0.24, w * 0.135);
+const WIDE = "'Orbitron', 'Bahnschrift', 'Noto Sans KR', sans-serif";
 
 const STATE_WORD: Record<OrbState, string> = {
   idle: "STANDBY", listening: "LISTENING", thinking: "PROCESSING",
@@ -41,13 +51,14 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   let state: OrbState = "idle";
   let analyser: AnalyserNode | null = null;
   let freq = new Uint8Array(0);
-  let wave = new Uint8Array(0);
   let micLevel = 0;
   let W = 0, H = 0, dpr = 1;
   let overlay = false;
   let scale = 1;
   let lastDraw = 0;
   let seeThrough = false;
+  let callouts: Callout[] = [];
+  let loud = 0;
   let now = performance.now() / 1000;
   const pulses: { start: number; colour: string }[] = [];
   let introAt = now;
@@ -72,7 +83,6 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   let energy = 0;
   let pal = { ...PALETTES.idle };
   const bars = new Float32Array(96);
-  const history = new Float32Array(240);   // waveform strip, newest at the end
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -102,10 +112,8 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     if (!analyser) return 0;
     if (freq.length !== analyser.frequencyBinCount) {
       freq = new Uint8Array(analyser.frequencyBinCount);
-      wave = new Uint8Array(analyser.fftSize);
     }
     analyser.getByteFrequencyData(freq);
-    analyser.getByteTimeDomainData(wave);
     let sum = 0;
     for (let i = 0; i < freq.length; i++) sum += freq[i];
     return sum / (freq.length * 255);
@@ -120,7 +128,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     pal.dim = mix(pal.dim, target.dim, 0.06);
     pal.speed += (target.speed - pal.speed) * 0.05;
 
-    const level = readAudio();
+    const level = loud = readAudio();
     const voice = state === "speaking" ? level : 0;
     const mic = state === "listening" ? Math.min(1, micLevel * 12) : 0;
     const want = Math.max(voice * 3.2, mic, state === "thinking" ? 0.25 + 0.15 * Math.sin(t * 6) : 0);
@@ -132,8 +140,8 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     // Overlay: small while waiting, full size while there is something to say.
     const busy = state === "thinking" || state === "speaking";
     scale += ((overlay && !busy ? 0.6 : 1) - scale) * 0.12;
-    const cx = W / 2, cy = H * 0.46;
-    const R = Math.min(W, H) * 0.27 * scale;
+    const cx = W / 2, cy = H * (overlay ? 0.46 : 0.43);
+    const R = (overlay ? Math.min(W, H) * 0.27 : fullRadius(W, H)) * scale;
 
     if (overlay) drawHalo(cx, cy, R * 1.7);
     else drawBackdrop();
@@ -141,6 +149,43 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     if (!overlay) drawBrackets(easeOut(intro));
     drawPulses(cx, cy, R);
     drawRings(t, cx, cy, R * (0.35 + 0.65 * easeOut(intro)), easeOut(intro * 0.8));
+    if (!overlay) drawCallouts(cx, cy, R, Math.max(0, Math.min(1, intro * 2 - 1)));
+  }
+
+  // A thin line from the ring out to what that part of EDITH runs on.
+  function drawCallouts(cx: number, cy: number, R: number, shown: number) {
+    if (!shown) return;
+    const size = Math.max(8.5, R * 0.05);
+    ctx.save();
+    ctx.globalAlpha = shown;
+    ctx.textBaseline = "alphabetic";
+    ctx.shadowColor = "rgba(0, 8, 16, 0.9)";
+    ctx.shadowBlur = 6;
+    callouts.slice(0, 4).forEach((c, i) => {
+      if (!c.value) return;
+      const side = i % 2 ? 1 : -1, down = i < 2 ? -1 : 1;
+      const x0 = cx + side * R * 1.3 * Math.cos(0.62), y0 = cy + down * R * 1.3 * Math.sin(0.62);
+      const x1 = x0 + side * R * 0.16 * shown, y1 = y0 + down * R * 0.12 * shown;
+      const x2 = x1 + side * R * 0.16 * shown;
+      ctx.strokeStyle = rgba(pal.main, 0.8);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x0, y0, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "rgb(240, 250, 255)";
+      ctx.fill();
+      ctx.textAlign = side < 0 ? "right" : "left";
+      const tx = x2 + side * size * 0.8;
+      ctx.font = `500 ${size * 0.85}px ${WIDE}`;
+      ctx.fillStyle = rgba(pal.main, 0.9);
+      ctx.fillText(c.title, tx, y1 - size * 0.3);
+      ctx.font = `700 ${size}px ${WIDE}`;
+      ctx.fillStyle = "rgb(240, 250, 255)";
+      ctx.fillText(c.value, tx, y1 + size * 1.1);
+    });
+    ctx.restore();
   }
 
   // One shockwave per change of state, in the new state's colour.
@@ -212,8 +257,8 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
   function drawBackdrop() {
     const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
     // Over the desktop: thin enough to see it, dark enough to read against.
-    bg.addColorStop(0, seeThrough ? "rgba(4, 20, 30, 0.82)" : "#06161c");
-    bg.addColorStop(1, seeThrough ? "rgba(2, 8, 16, 0.9)" : "#020507");
+    bg.addColorStop(0, seeThrough ? "rgba(3, 12, 26, 0.58)" : "#06161c");
+    bg.addColorStop(1, seeThrough ? "rgba(2, 8, 18, 0.72)" : "#020507");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = rgba(pal.dim, 0.08);
@@ -238,7 +283,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     for (let i = 0; i < ticks * drawn; i++) {
       const a = rot * 0.5 + (i / ticks) * Math.PI * 2;
       const long = i % 10 === 0;
-      const r0 = R * 1.18, r1 = R * (long ? 1.25 : 1.21);
+      const r0 = R * 1.18, r1 = R * (long ? 1.25 : 1.21) + R * 0.09 * bars[(i * 4) % bars.length];
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
       ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
@@ -256,6 +301,11 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     // 3. Two long sweeping arcs, clockwise, faster.
     arc(cx, cy, R * 0.98, rot * 2.1, rot * 2.1 + Math.PI * 0.7, rgba(pal.glow, 0.9), 2);
     arc(cx, cy, R * 0.98, rot * 2.1 + Math.PI, rot * 2.1 + Math.PI * 1.45, rgba(pal.glow, 0.6), 2);
+
+    // Two bright arcs that swell with whoever is talking.
+    for (const from of [-rot * 0.7, -rot * 0.7 + Math.PI]) {
+      arc(cx, cy, R * 1.135, from, from + (0.75 + energy * 0.7) * drawn, `rgba(238, 250, 255, ${0.8 + energy * 0.2})`, R * 0.018 * (1 + energy));
+    }
 
     // 4. Dashed ring.
     ctx.setLineDash([4, 8]);
@@ -308,7 +358,7 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
     arc(cx, cy, R * 0.42, 0, Math.PI * 2, rgba(pal.main, 0.5), 1);
 
     ctx.save();
-    ctx.font = `600 ${Math.round(R * 0.15)}px 'Segoe UI', sans-serif`;
+    ctx.font = `700 ${Math.round(R * 0.125)}px ${WIDE}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.shadowColor = rgba(pal.glow, 1);
@@ -329,41 +379,12 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
       spaced(fullName, cx, cy + R * 0.13, R * 0.003, (i) =>
         rgba(pal.main, i === 0 || fullName[i - 1] === " " ? 1 : 0.7));
       // What he is doing, under the rim.
-      ctx.font = `600 ${Math.round(R * 0.062)}px 'Consolas', monospace`;
+      ctx.font = `700 ${Math.round(R * 0.075)}px ${WIDE}`;
       ctx.fillStyle = rgba(pal.main, 0.95);
       spaced(STATE_WORD[state], cx, cy + R * 1.375, R * 0.02);
       ctx.restore();
     }
 
-    // 8. Waveform strip under the rings.
-    history.copyWithin(0, 1);
-    let amp = energy;
-    if (state === "speaking" && wave.length) {
-      let peak = 0;
-      for (let i = 0; i < wave.length; i += 8) peak = Math.max(peak, Math.abs(wave[i] - 128) / 128);
-      amp = Math.max(amp, peak);
-    }
-    history[history.length - 1] = amp * (0.6 + 0.4 * Math.sin(t * 40));
-    const wy = cy + R * 1.45;
-    const ww = Math.min(W * 0.5, R * 2.6);
-    const wx = cx - ww / 2;
-    ctx.save();
-    ctx.shadowColor = rgba(pal.glow, 0.8);
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    for (let i = 0; i < history.length; i++) {
-      const px = wx + (i / (history.length - 1)) * ww;
-      const py = wy + history[i] * R * 0.18 * (i % 2 ? 1 : -1);
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.strokeStyle = rgba(pal.main, 0.85);
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = rgba(pal.dim, 0.5);
-    ctx.beginPath();
-    ctx.moveTo(wx, wy); ctx.lineTo(wx + ww, wy);
-    ctx.stroke();
   }
 
   function frame(ms: number) {
@@ -387,6 +408,8 @@ export function createHud(canvas: HTMLCanvasElement, label = "E.D.I.T.H", fullNa
       }
       state = s;
     },
+    setCallouts(list: Callout[]) { callouts = list; },
+    voiceLevel: () => loud,
     setAnalyser(a: AnalyserNode | null) { analyser = a; },
     setMicLevel(level: number) { micLevel = level; },
     setOverlay(on: boolean) { overlay = on; scale = on ? 0.6 : 1; introAt = performance.now() / 1000; resize(); },

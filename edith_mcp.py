@@ -408,6 +408,24 @@ TOOL_SPECS = [
         },
     },
     {
+        "name": "edith_window",
+        "description": (
+            "Your own window on the user's screen. 'full' is the big screen, "
+            "'overlay' the small one (he also calls it 쉐도우); 'hands_on' / 'hands_off' switch hand control "
+            "(손동작, 핸드 컨트롤: moving panels by pinching at the webcam); "
+            "'panels_reset' puts the panels back in their places; 'shutdown' "
+            "turns EDITH herself off, only when he plainly tells you to (셧다운, "
+            "종료해), never for a good night or for the PC. Two things asked for "
+            "are two calls."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"action": {"type": "string", "enum": [
+                "full", "overlay", "hands_on", "hands_off", "panels_reset",
+                "shutdown"]}},
+            "required": ["action"],
+        },
+    },
+    {
         "name": "holodesk",
         "description": (
             "Open or close the holo desk: the user's webcam full screen with "
@@ -437,6 +455,9 @@ TOOL_SPECS = [
             "properties": {
                 "name": {"type": "string", "description": "What it is, in Korean, a few words."},
                 "detail": {"type": "string", "description": "One short line about it."},
+                "search": {"type": "boolean", "description": (
+                    "True when you will look it up next and call holo_article: "
+                    "the desk shows that a search is running.")},
                 "box": {
                     "type": "array", "items": {"type": "number"},
                     "description": ("Where it is in the picture: left, top, right, bottom, "
@@ -444,6 +465,28 @@ TOOL_SPECS = [
                 },
             },
             "required": ["name", "box"],
+        },
+    },
+    {
+        "name": "holo_article",
+        "description": (
+            "Write what you found out about the thing just scanned beside it on "
+            "the holo desk. He reads it on screen; it is not spoken."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "What it turned out to be, in Korean."},
+                "text": {"type": "array", "items": {"type": "string"}, "description": (
+                    "2 to 4 short paragraphs in Korean: what it is, what is "
+                    "interesting or useful about it, and how sure you are that "
+                    "this is the very same thing.")},
+                "facts": {"type": "array", "items": {"type": "string"}, "description": (
+                    "Up to 6 short lines such as '제조사: …', '가격: 약 …원'. Only "
+                    "what a source said.")},
+                "sources": {"type": "array", "items": {"type": "string"},
+                            "description": "Names of the sites it came from, not addresses."},
+            },
+            "required": ["title", "text"],
         },
     },
     {

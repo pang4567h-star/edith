@@ -60,6 +60,20 @@ def child_env(base: dict[str, str] | None = None) -> dict[str, str]:
             and k not in SCRUBBED_ENV_KEYS}
 
 
+def _past_the_shim(command: str) -> str:
+    """The claude.exe behind npm's `claude.cmd`, or `command` unchanged.
+
+    A .cmd runs through cmd.exe, which ends the command line at the first
+    newline. The brain's system prompt has newlines whenever there is a
+    handover note, so `--mcp-config` after it was silently dropped and EDITH
+    came up with no tools at all (seen live, 2026-12-23)."""
+    if not command.lower().endswith((".cmd", ".bat")):
+        return command
+    exe = os.path.join(os.path.dirname(command), "node_modules", "@anthropic-ai",
+                       "claude-code", "bin", "claude.exe")
+    return exe if os.path.isfile(exe) else command
+
+
 def split_command(command: str) -> list[str]:
     """Turn the configured `claude` command into argv.
 
@@ -72,7 +86,7 @@ def split_command(command: str) -> list[str]:
     survives on either platform.
     """
     if os.path.isfile(command):
-        return [command]
+        return [_past_the_shim(command)]
     if sys.platform != "win32":
         return shlex.split(command)
     return [part[1:-1] if len(part) >= 2 and part[0] == part[-1] == '"' else part

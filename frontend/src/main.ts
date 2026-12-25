@@ -8,9 +8,10 @@
 import { type OrbState } from "./orb";
 import { createChatLog } from "./chatlog";
 import type { createHoloDesk } from "./holo";
-import { placePanels, resetPanels } from "./panels";
+import { placePanels, resetPanels, watchPanels } from "./panels";
 import { createTodo, type TodoReply } from "./todo";
-import { createHud } from "./hud";
+import { createHud, fullRadius } from "./hud";
+import { createGauges, createVoiceStrip, type SystemLoad } from "./gauges";
 import { createVoiceInput, createAudioPlayer, createMicMonitor, type VoiceInput } from "./voice";
 import { createLocalVoiceInput } from "./localvoice";
 import { createSocket } from "./ws";
@@ -69,7 +70,8 @@ function workBanner(on: boolean) {
 }
 let linkLive = false;
 let offlineAi = false;      // Claude's limit is spent; the model on this PC answers
-function showLink() { hudLink.textContent = !linkLive ? "OFFLINE" : offlineAi ? "LOCAL AI" : "ONLINE"; }
+const headLink = document.getElementById("head-link")!;
+function showLink() { headLink.textContent = hudLink.textContent = !linkLive ? "OFFLINE" : offlineAi ? "LOCAL AI" : "ONLINE"; }
 const hudUptime = document.getElementById("hud-uptime")!;
 const hudMic = document.getElementById("hud-mic")!;
 const capUser = document.getElementById("hud-cap-user")!;
@@ -92,8 +94,8 @@ function pad(n: number) { return String(n).padStart(2, "0"); }
 
 function tickHud() {
   const now = new Date();
-  hudTime.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  hudDate.textContent = now.toLocaleDateString(undefined, {
+  hudTime.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  hudDate.textContent = now.toLocaleDateString("ko-KR", {
     year: "numeric", month: "2-digit", day: "2-digit", weekday: "short",
   });
   const up = Math.floor((Date.now() - pageStart) / 1000);
@@ -116,7 +118,8 @@ function fadeCaptionsLater() {
 function captionUser(text: string) {
   capUser.textContent = `${userLabel} · ${text}`;
   capUser.classList.add("show");
-  capEdith.textContent = "";
+  clearInterval(typing);
+  capText = capEdith.textContent = "";
   capEdith.classList.remove("show");
   fadeCaptionsLater();
 }
@@ -148,8 +151,13 @@ async function hands(on: boolean) {
 }
 document.getElementById("btn-hands")!.addEventListener("click", (e) => {
   e.stopPropagation();
-  hands(!handControl?.isOn()).catch(() => showError("손동작을 불러오지 못했어요."));
+  toggleHands();
 });
+function toggleHands() {
+  const on = !handControl?.isOn();
+  if (on) onSummon();                  // the panels are on the full screen only
+  hands(on).catch(() => showError("손동작을 불러오지 못했어요."));
+}
 
 async function cameraShot(id: string) {
   let data: string | null = null;
@@ -160,10 +168,20 @@ async function cameraShot(id: string) {
 const chat = createChatLog(document.getElementById("chat-lines")!, () => userLabel);
 
 let capUtt = -1;
+let capText = "";                       // all of it; the page types it out
+let typing: number | undefined;
 function captionEdith(text: string, utt: number) {
-  if (utt !== capUtt) { capUtt = utt; capEdith.textContent = "EDITH · "; }
-  capEdith.textContent += (capEdith.textContent!.endsWith("· ") ? "" : " ") + text;
+  if (utt !== capUtt) { capUtt = utt; capText = "EDITH · "; capEdith.textContent = capText; }
+  capText += (capText.endsWith("· ") ? "" : " ") + text;
   capEdith.classList.add("show");
+  clearInterval(typing);
+  typing = window.setInterval(() => {
+    const n = capEdith.textContent!.length, left = capText.length - n;
+    // Never far behind the voice, however long the sentence is.
+    capEdith.textContent = capText.slice(0, n + Math.max(1, Math.ceil(left / 25)));
+    capEdith.scrollTop = capEdith.scrollHeight;
+    if (left <= 1) clearInterval(typing);
+  }, 30);
   fadeCaptionsLater();
 }
 
@@ -184,19 +202,21 @@ const orb = createHud(canvas);
 function sizePanels() {
   const w = window.innerWidth, h = window.innerHeight;
   const ui = Math.max(0.75, Math.min(3, w / 1280, h / 700));
-  const beside = (w / 2 - Math.min(w, h) * 0.36) / ui - 44;
+  const beside = (w / 2 - fullRadius(w, h) * 1.35) / ui - 44;
   const root = document.documentElement.style;
   root.setProperty("--ui", ui.toFixed(3));
-  root.setProperty("--side", `${Math.round(Math.max(230, Math.min(340, beside)))}px`);
+  root.setProperty("--side", `${Math.round(Math.max(230, Math.min(w / h < 1.5 ? 250 : 340, beside)))}px`);
 }
 sizePanels();
 placePanels();
+watchPanels();
 window.addEventListener("resize", () => { sizePanels(); placePanels(); });
 
 // ── desktop shell: overlay mode, memo panel (desktop/preload.js) ──────────
 // Absent in a plain browser, where the page simply stays full-window.
 interface DesktopShell {
   onMode(cb: (mode: string, visiting: boolean) => void): void;
+  onCommand?(cb: (command: string) => void): void;
   ready(): void;
   setGaming(on: boolean): void;
   dragStart(): void;
@@ -253,6 +273,10 @@ if (shell) {
     todo = createTodo(document.getElementById("hud-todo")!, ask, () => !inOverlay());
   }
   let visiting = false;
+  shell.onCommand?.((command) => {
+    if (command === "hands") toggleHands();
+    else if (command === "panels-reset") resetPanels();
+  });
   shell.onMode((m, v) => {
     mode = m;
     visiting = v;
@@ -330,13 +354,19 @@ if (shell) {
 
 // ── CPU / RAM gauges ──────────────────────────────────────────────────────
 const hudLoad = document.getElementById("hud-load")!;
+const gauges = createGauges();
+let engine: SystemLoad["engine"];
+let compute = "";
 
-function setGauge(id: string, pct: number) {
-  const box = document.getElementById(`gauge-${id}`)!;
-  const v = Math.max(0, Math.min(100, pct));
-  document.getElementById(`${id}-value`)!.textContent = `${Math.round(v)}%`;
-  box.style.setProperty("--pct", String(v));
-  box.dataset.level = v >= 90 ? "high" : v >= 70 ? "warm" : "ok";
+// The labels round the ring say what EDITH runs on right now.
+function callouts() {
+  const voice = { qwen: "QWEN3 VOICE", fish: "FISH AUDIO", windows: "WINDOWS VOICE" }[engine?.voice ?? ""] ?? "NO VOICE";
+  orb.setCallouts(!engine ? [] : [
+    { title: "VOICE INPUT", value: isMuted ? "MUTED" : engine.stt === "local" ? "WHISPER · LOCAL" : "BROWSER" },
+    { title: "NEURAL CORE", value: `${engine.local ? "LOCAL" : "CLAUDE"} · ${engine.model.toUpperCase()}` },
+    { title: "COMPUTE", value: compute },
+    { title: "VOICE SYNTH", value: voice },
+  ]);
 }
 
 let loadTimer: number | undefined;
@@ -348,13 +378,15 @@ async function pollLoad() {
     const d = r.ok ? await r.json() : null;
     hudLoad.hidden = !d?.available;
     if (d?.available) {
-      setGauge("cpu", d.cpu);
-      setGauge("ram", d.ram);
-      const gb = (n: number) => (n / 1024 ** 3).toFixed(1);
-      document.getElementById("ram-detail")!.textContent = `${gb(d.ram_used)} / ${gb(d.ram_total)} GB`;
+      gauges.show(d);
+      engine = d.engine;
+      compute = `CPU ${Math.round(d.cpu)}%` + (d.gpu ? ` · GPU ${Math.round(d.gpu.load)}%` : "");
+      callouts();
     }
   } catch {
     hudLoad.hidden = true;      // server gone: an old number would be a lie
+    document.getElementById("hud-net")!.hidden = true;
+    orb.setCallouts([]);
   }
   loadTimer = window.setTimeout(pollLoad, 2000);
 }
@@ -392,6 +424,33 @@ const audioPlayer = createAudioPlayer();
 orb.setAnalyser(audioPlayer.getAnalyser());
 
 let muteMicDuringSpeech = false;
+let unvoiced = -1;                      // each is a caption of its own
+
+// ── typing instead of speaking, and the music buttons ─────────────────────
+const typeLine = document.getElementById("type-line") as HTMLInputElement;
+document.getElementById("hud-type")!.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = typeLine.value.trim();
+  if (!text) return;
+  if (!socket.isConnected()) { showError("서버와 연결이 끊겨서 보내지 못했어요."); return; }
+  audioPlayer.stop();
+  socket.send({ type: "transcript", text, isFinal: true, typed: true });
+  captionUser(text);
+  typeLine.value = "";
+});
+for (const b of document.querySelectorAll<HTMLButtonElement>(".media-keys button")) {
+  b.addEventListener("click", () => {
+    fetch("/api/media", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: b.dataset.key }),
+    }).then((r) => { if (!r.ok) throw new Error(); })
+      .catch(() => showError("음악 버튼이 듣지 않아요."));
+  });
+}
+document.getElementById("hud-keys")!.hidden = !shell;     // the shortcuts are the desktop app's
+let heardLevel = 0;
+createVoiceStrip(document.getElementById("voice-strip") as HTMLCanvasElement,
+  () => (currentState === "speaking" ? orb.voiceLevel() * 3 : isMuted ? 0 : heardLevel * 9), () => !inOverlay());
 
 function transition(newState: State) {
   if (newState === currentState) return;
@@ -492,6 +551,7 @@ const micMonitor = createMicMonitor(
     micDot.style.setProperty("--level", `${pct}%`);
     micDot.classList.toggle("is-hot", level > 0.02);
     orb.setMicLevel(level);
+    heardLevel = level;
     hudMic.style.width = `${pct}%`;
   },
   (event: string) => {
@@ -569,10 +629,14 @@ socket.onMessage((msg) => {
   } else if (type === "holo_card") {
     onSummon();
     holo().then(async (h) => { await h.open(); h.card(msg as never); });
+  } else if (type === "holo_article") {
+    onSummon();
+    holo().then(async (h) => { await h.open(); h.article(msg as never); });
   } else if (type === "holo_build") {
     onSummon();
     holo().then(async (h) => { await h.open(); h.build(msg as never); });
   } else if (type === "hands") {
+    if (msg.action === "toggle") { toggleHands(); return; }
     if (msg.action === "reset") resetPanels();
     else {
       if (msg.action === "on") onSummon();
@@ -628,7 +692,7 @@ socket.onMessage((msg) => {
   } else if (type === "text") {
     // A chunk TTS could not voice: show it instead of losing it
     console.log("[EDITH]", msg.text);
-    statusEl.textContent = String(msg.text);
+    captionEdith(String(msg.text), --unvoiced);
     chat.edith(String(msg.text));
   } else if (type === "notice") {
     // Shown, never spoken. The server sends one when it is about to be busy
@@ -636,7 +700,7 @@ socket.onMessage((msg) => {
     // Without it the pause looks like a crash.
     const text = String(msg.text ?? "");
     statusEl.textContent = text;
-    if (text) console.log("[notice]", text);
+    if (text) { console.log("[notice]", text); captionEdith(text, --unvoiced); }
   }
 });
 

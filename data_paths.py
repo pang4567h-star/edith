@@ -101,6 +101,8 @@ def connections_seed_path() -> Path:
 # crash: it silently marks that release's users "edited", and they receive no
 # further improvement.
 KNOWN_TEMPLATE_HASHES = frozenset({
+    "b10f44eeb61ba8316041b45c9d990304230c414e2bfbca8b3fcd167aa17ca1c7",  # looks scans up, turns herself off
+    "d3266c1fd163c13a68751ac426abd23bbb7b5c6f240d40d4a6d1d9fd020616bb",  # her own window
     "e81a2c0660a495b7dad5e7fa809e2f00598e0ccf4777a1014c13bac3e890638e",  # quick PC commands
     "a931b1c6f41a8d3d72211f5f0905f236af4f6ae12c48e9e698a90e9cc61d589b",  # his to-do list
     "77d2732fcd3cf6a1dc7fd8cf3eb0e4dba83591e66641f559542657adfeb23457",  # the holo desk

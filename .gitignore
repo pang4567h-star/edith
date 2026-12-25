@@ -60,3 +60,6 @@ AGENTS.md
 # Always local — never tracked in the parent repo.
 .claude/worktrees/
 # <!-- orcha:managed:end -->
+
+# Local speech model (its own Python, packages and weights)
+.tts/
